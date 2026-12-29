@@ -8,8 +8,10 @@ import PendingUpiVerifications from '@/components/admin/PendingUpiVerifications'
 
 const SUPER_ADMIN_EMAILS = [
   'kavya.why@gmail.com',
+  'kavyasnutrition@gmail.com',
   'gvkishore5963@gmail.com',
 ];
+const SUPER_ADMIN_PHONES = ['9553591993', '6301915579'];
 
 export default function AdminDashboardPage() {
   const [checking, setChecking] = useState(true);
@@ -19,17 +21,36 @@ export default function AdminDashboardPage() {
   useEffect(() => {
     const checkAccess = async () => {
       try {
+        // 1. Check real Supabase Auth FIRST
         const supabase = createClient();
         if (supabase) {
           const {
             data: { user },
           } = await supabase.auth.getUser();
 
-          const email = user?.email?.toLowerCase() || '';
-          if (SUPER_ADMIN_EMAILS.includes(email)) {
+          const email = (user?.email || '').toLowerCase().trim();
+          if (email && SUPER_ADMIN_EMAILS.includes(email)) {
             setAuthorized(true);
             setAdminEmail(email);
+            localStorage.setItem('kh_user_email', email);
+            localStorage.setItem('kh_subscription_tier', 'admin');
+            window.dispatchEvent(new Event('kh-auth-changed'));
+            return;
           }
+        }
+
+        // 2. Fallback to local session email / phone
+        const localEmail = (localStorage.getItem('kh_user_email') || '').toLowerCase().trim();
+        const localPhone = (localStorage.getItem('kh_user_phone') || '').replace(/\D/g, '');
+        const isLocalAdmin =
+          SUPER_ADMIN_EMAILS.includes(localEmail) ||
+          SUPER_ADMIN_PHONES.some((p) => localPhone.endsWith(p));
+
+        if (isLocalAdmin) {
+          setAuthorized(true);
+          setAdminEmail(localEmail || localPhone);
+          localStorage.setItem('kh_subscription_tier', 'admin');
+          window.dispatchEvent(new Event('kh-auth-changed'));
         }
       } finally {
         setChecking(false);

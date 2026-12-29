@@ -24,7 +24,11 @@ const DESKTOP_LINKS = [
   { href: '/about', label: 'About' },
 ];
 
-const DEFAULT_ADMIN_EMAILS = ['kavya.why@gmail.com', 'kavyasnutrition@gmail.com'];
+const DEFAULT_ADMIN_EMAILS = [
+  'kavya.why@gmail.com',
+  'kavyasnutrition@gmail.com',
+  'gvkishore5963@gmail.com',
+];
 const DEFAULT_ADMIN_PHONES = ['9553591993', '6301915579'];
 
 export default function TopHeader() {
