@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   User,
   Users,
@@ -106,6 +106,46 @@ export default function ProfilePage() {
   const [medicalConditions, setMedicalConditions] = useState<string[]>(['PCOD / PCOS']);
   const [diastasisRectiFingers, setDiastasisRectiFingers] = useState<number>(0);
 
+  // Auto-fill real Google / local user details on load
+  useEffect(() => {
+    const savedName = localStorage.getItem('kh_user_name');
+    const savedEmail = localStorage.getItem('kh_user_email');
+    const savedPhone = localStorage.getItem('kh_user_phone');
+
+    if (savedName && savedName !== 'Member') setFullName((prev) => prev || savedName);
+    if (savedEmail) setEmail((prev) => prev || savedEmail);
+    if (savedPhone) setPhone((prev) => (prev === '+91 ' || !prev ? savedPhone : prev));
+
+    // Also pull from active Supabase Auth session
+    const syncFromSupabase = async () => {
+      const supabase = createClient();
+      if (!supabase) return;
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) return;
+
+      const supaEmail = (user.email || '').toLowerCase();
+      const supaName =
+        user.user_metadata?.full_name ||
+        user.user_metadata?.name ||
+        supaEmail.split('@')[0] ||
+        '';
+
+      if (supaName) {
+        setFullName((prev) => prev || supaName);
+        localStorage.setItem('kh_user_name', supaName);
+      }
+      if (supaEmail) {
+        setEmail((prev) => prev || supaEmail);
+        localStorage.setItem('kh_user_email', supaEmail);
+      }
+      window.dispatchEvent(new Event('kh-auth-changed'));
+    };
+
+    syncFromSupabase();
+  }, []);
+
   // Family Members State
   const [familyMembers, setFamilyMembers] = useState<FamilyMember[]>([]);
   const [showFamilyForm, setShowFamilyForm] = useState(false);
@@ -160,6 +200,12 @@ export default function ProfilePage() {
     setSaveMessage(null);
 
     try {
+      // Save globally to localStorage so TopHeader updates immediately
+      if (fullName.trim()) localStorage.setItem('kh_user_name', fullName.trim());
+      if (email.trim()) localStorage.setItem('kh_user_email', email.trim().toLowerCase());
+      if (phone.trim()) localStorage.setItem('kh_user_phone', phone.trim());
+      window.dispatchEvent(new Event('kh-auth-changed'));
+
       const supabase = createClient();
       if (supabase) {
         const {
@@ -201,7 +247,7 @@ export default function ProfilePage() {
       // Local demo preview persistence when unauthenticated
       setSaveMessage({
         type: 'success',
-        text: 'Clinical profile calculated & saved locally! Sign in with Supabase Auth to sync to cloud.',
+        text: 'Clinical profile calculated & saved locally! Sign in with Google to sync to cloud.',
       });
     } catch (err) {
       setSaveMessage({
