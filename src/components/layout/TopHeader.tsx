@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useEffect, useState } from 'react';
@@ -24,6 +25,9 @@ const DESKTOP_LINKS = [
   { href: '/profile', label: 'Profile' },
 ];
 
+const DEFAULT_ADMIN_EMAILS = ['kavya.why@gmail.com', 'kavyasnutrition@gmail.com'];
+const DEFAULT_ADMIN_PHONES = ['9553591993', '6301915579'];
+
 export default function TopHeader() {
   const pathname = usePathname();
   const [canSeeCoach, setCanSeeCoach] = useState(false);
@@ -42,11 +46,10 @@ export default function TopHeader() {
       const localPhone = (localStorage.getItem('kh_user_phone') || '').replace(/\D/g, '');
       const localTier = localStorage.getItem('kh_subscription_tier');
 
-      const defaultAdmins = ['kavya.why@gmail.com', 'kavyasnutrition@gmail.com'];
       const isLocalAdmin =
         localTier === 'admin' ||
-        defaultAdmins.includes(localEmail) ||
-        localPhone.endsWith('9553591993');
+        DEFAULT_ADMIN_EMAILS.includes(localEmail) ||
+        DEFAULT_ADMIN_PHONES.some((p) => localPhone.endsWith(p));
 
       if (active) {
         if (localName || localEmail || localPhone) {
@@ -81,9 +84,10 @@ export default function TopHeader() {
         user.email?.split('@')[0] ||
         'Member';
       const supaAvatar = user.user_metadata?.avatar_url || user.user_metadata?.picture || null;
+      const email = (user.email || '').toLowerCase();
 
       localStorage.setItem('kh_user_name', supaName);
-      if (user.email) localStorage.setItem('kh_user_email', user.email.toLowerCase());
+      if (email) localStorage.setItem('kh_user_email', email);
       if (supaAvatar) localStorage.setItem('kh_user_avatar', supaAvatar);
 
       const { data: profile } = await supabase
@@ -93,19 +97,36 @@ export default function TopHeader() {
         .maybeSingle();
 
       const role = profile?.role ?? null;
-      const email = user.email ?? null;
+      const isMaster =
+        DEFAULT_ADMIN_EMAILS.includes(email) ||
+        DEFAULT_ADMIN_PHONES.some((p) => localPhone.endsWith(p));
+
+      if (isMaster) {
+        localStorage.setItem('kh_subscription_tier', 'admin');
+      }
 
       if (active) {
         setUserName(supaName);
         setUserAvatar(supaAvatar);
-        setCanSeeAdmin(isSuperAdmin(email, role) || defaultAdmins.includes((email || '').toLowerCase()));
-        setCanSeeCoach(isNutritionist(role, email) || defaultAdmins.includes((email || '').toLowerCase()));
+        setCanSeeAdmin(isMaster || isSuperAdmin(email, role));
+        setCanSeeCoach(isMaster || isNutritionist(role, email));
       }
     }
 
     loadRole();
+
+    const onAuthChange = () => loadRole();
+    window.addEventListener('kh-auth-changed', onAuthChange);
+
+    const supabase = createClient();
+    const sub = supabase?.auth.onAuthStateChange(() => {
+      loadRole();
+    });
+
     return () => {
       active = false;
+      window.removeEventListener('kh-auth-changed', onAuthChange);
+      sub?.data?.subscription?.unsubscribe();
     };
   }, [pathname]);
 
