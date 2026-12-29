@@ -2,7 +2,6 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import {
   Sparkles,
   UtensilsCrossed,
@@ -10,7 +9,7 @@ import {
   TrendingUp,
   Video,
   PhoneCall,
-  RefreshCw,
+  Lock,
   CalendarCheck,
   CheckCircle2,
   ArrowRight,
@@ -32,7 +31,6 @@ interface PackageItem {
   subtitle: string;
   durationWeeks: number;
   badge: string;
-  bannerImage: string;
   prices: Record<Currency, string>;
   features: string[];
   accent: string;
@@ -52,12 +50,11 @@ const TRANSFORMATION_PACKAGES: PackageItem[] = [
     subtitle: 'Reverse insulin resistance & lower HbA1c naturally with South Indian home meals.',
     durationWeeks: 12,
     badge: 'Most Popular',
-    bannerImage: '/assets/packages/diabetes-remission.jpg',
     prices: { INR: '₹14,999', USD: '$199', EUR: '€185', GBP: '£159' },
     features: [
       '40:30:30 Macro Split + 30g/day Fiber Protocol',
       'Food Sequencing & 10-Min Post-Meal Walk Guide',
-      'Weekly Lab & Glucose Trend Review Calls',
+      'Weekly Review Calls (Active Paid Clients)',
       'Direct Coach Alerts on Every Meal Plate Photo',
     ],
     accent: 'bg-[#1B3B2B]',
@@ -68,7 +65,6 @@ const TRANSFORMATION_PACKAGES: PackageItem[] = [
     subtitle: 'Hormone-balancing clinical nutrition with Seed Cycling & anti-inflammatory staples.',
     durationWeeks: 12,
     badge: 'Women’s Health',
-    bannerImage: '/assets/packages/pcod-fertility.jpg',
     prices: { INR: '₹13,999', USD: '$189', EUR: '€175', GBP: '£149' },
     features: [
       'Phase-Based Seed Cycling Protocol',
@@ -84,13 +80,12 @@ const TRANSFORMATION_PACKAGES: PackageItem[] = [
     subtitle: 'Safe (TDEE + 300) − 350 kcal recovery supporting milk supply & core healing.',
     durationWeeks: 10,
     badge: 'Maternal Care',
-    bannerImage: '/assets/packages/postpartum.jpg',
     prices: { INR: '₹12,499', USD: '$169', EUR: '€159', GBP: '£135' },
     features: [
       'Lactation-Safe Caloric & Micronutrient Plan',
       '2-Finger Diastasis Recti Check & Pelvic Rehab',
       'Iron, Calcium & Vitamin D Recovery Focus',
-      'Dedicated Junior + Lead Nutritionist Oversight',
+      'Qualified Nutritionists & Doctors Panel Support',
     ],
     accent: 'bg-[#ED8053]',
   },
@@ -107,8 +102,8 @@ const TIME_SLOTS = [
 export default function HomePage() {
   const [currency, setCurrency] = useState<Currency>('INR');
 
-  // Consultation booking state
-  const [consultMode, setConsultMode] = useState<'video' | 'audio' | 'review_call'>('video');
+  // Consultation booking state (Review Call is strictly locked for paid clients)
+  const [consultMode, setConsultMode] = useState<'video' | 'audio'>('video');
   const [selectedSlot, setSelectedSlot] = useState(TIME_SLOTS[0]);
   const [bookingName, setBookingName] = useState('');
   const [bookingPhone, setBookingPhone] = useState('');
@@ -142,9 +137,7 @@ export default function HomePage() {
       }
 
       setBookingStatus(
-        `Request confirmed! Your ${
-          consultMode === 'review_call' ? 'Review Call' : `${consultMode.toUpperCase()} Consultation`
-        } for ${bookingDate} at ${selectedSlot} has been submitted.`
+        `Request confirmed! Your ${consultMode.toUpperCase()} Consultation for ${bookingDate} at ${selectedSlot} has been submitted.`
       );
       setBookingName('');
       setBookingPhone('');
@@ -170,9 +163,10 @@ export default function HomePage() {
             </h1>
 
             <p className="max-w-xl text-sm leading-relaxed text-white/80 sm:text-base">
-              Reverse diabetes, balance PCOD &amp; thyroid, and recover safely postpartum with
-              Kavya Yadla &amp; Dr. Kishore. Powered by strict 40:30:30 macros, 30g/day fiber,
-              and live meal plate coaching.
+              Led by <strong className="text-white">Kavyasnutrition</strong> — supported by
+              our Qualified Nutritionists &amp; Doctors Panel. Reverse diabetes, balance
+              PCOD &amp; thyroid, and recover safely postpartum with strict 40:30:30 macros
+              and 30g/day fiber.
             </p>
 
             <div className="flex flex-wrap gap-3 pt-2">
@@ -184,10 +178,10 @@ export default function HomePage() {
                 <span>Log Meal Plate</span>
               </Link>
               <Link
-                href="/profile"
+                href="/plans#pre-consultation"
                 className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/5 px-6 py-3 text-sm font-semibold text-white transition hover:bg-white/15"
               >
-                <span>My BMR &amp; Macro Plan</span>
+                <span>Request 2-Min Pre-Consultation</span>
                 <ArrowRight className="h-4 w-4" />
               </Link>
             </div>
@@ -243,7 +237,7 @@ export default function HomePage() {
           {
             href: '/tracker',
             title: 'Meal Plate Tracker',
-            desc: 'Photo & raw weight macros',
+            desc: 'Paid subscriber tool',
             icon: UtensilsCrossed,
             color: 'text-[#ED8053] bg-[#ED8053]/10',
           },
@@ -262,9 +256,9 @@ export default function HomePage() {
             color: 'text-[#1B3B2B] bg-[#1B3B2B]/10',
           },
           {
-            href: '#consultations',
-            title: 'Book Consultation',
-            desc: 'Video, Audio & Review Call',
+            href: '/plans#pre-consultation',
+            title: 'Pre-Consultation',
+            desc: 'Free 2-min intro call',
             icon: Video,
             color: 'text-[#ED8053] bg-[#ED8053]/10',
           },
@@ -303,22 +297,30 @@ export default function HomePage() {
             </h2>
           </div>
 
-          {/* Currency Switcher */}
-          <div className="inline-flex rounded-full border border-[#1B3B2B]/10 bg-white p-1 shadow-sm">
-            {CURRENCY_LABELS.map((c) => (
-              <button
-                key={c.code}
-                type="button"
-                onClick={() => setCurrency(c.code)}
-                className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-                  currency === c.code
-                    ? 'bg-[#1B3B2B] text-white'
-                    : 'text-[#1B3B2B]/70 hover:text-[#1B3B2B]'
-                }`}
-              >
-                {c.symbol} {c.code}
-              </button>
-            ))}
+          <div className="flex flex-wrap items-center gap-3">
+            <Link
+              href="/plans"
+              className="text-xs font-bold text-[#ED8053] hover:underline"
+            >
+              View All 8 Clinical Packages →
+            </Link>
+            {/* Currency Switcher */}
+            <div className="inline-flex rounded-full border border-[#1B3B2B]/10 bg-white p-1 shadow-sm">
+              {CURRENCY_LABELS.map((c) => (
+                <button
+                  key={c.code}
+                  type="button"
+                  onClick={() => setCurrency(c.code)}
+                  className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                    currency === c.code
+                      ? 'bg-[#1B3B2B] text-white'
+                      : 'text-[#1B3B2B]/70 hover:text-[#1B3B2B]'
+                  }`}
+                >
+                  {c.symbol} {c.code}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
@@ -362,7 +364,7 @@ export default function HomePage() {
                 </ul>
 
                 <Link
-                  href="#consultations"
+                  href="/plans#pre-consultation"
                   className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#1B3B2B] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#ED8053]"
                 >
                   <span>Enroll / Book Intro Call</span>
@@ -374,7 +376,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 4. VIDEO / AUDIO CONSULTATION & REVIEW CALL BOOKING */}
+      {/* 4. VIDEO / AUDIO CONSULTATION BOOKING */}
       <section id="consultations" className="scroll-mt-24 wellness-card overflow-hidden">
         <div className="grid grid-cols-1 lg:grid-cols-12">
           {/* Left Info Panel */}
@@ -384,17 +386,18 @@ export default function HomePage() {
               Direct Clinical Access
             </span>
             <h2 className="font-editorial text-2xl font-bold text-[#1B3B2B] sm:text-3xl">
-              Book a Consultation or Review Call
+              Book a Consultation
             </h2>
             <p className="text-sm leading-relaxed text-[#1B3B2B]/75">
-              Connect with Kavya Yadla’s clinical team for personalized lab report analysis,
-              custom macro calibration, or your weekly progress review call.
+              Connect with our Kavyasnutrition hub for personalized lab report analysis and
+              custom macro calibration. Weekly Review Calls unlock once you enroll in a
+              clinical package.
             </p>
 
             <div className="space-y-3 pt-2 text-xs text-[#1B3B2B]/80">
               <div className="flex items-center gap-3">
                 <ShieldCheck className="h-4 w-4 text-[#668D2D]" />
-                <span>Led by Kavya Yadla (Clinical Nutritionist) &amp; Dr. Kishore</span>
+                <span>Led by Kavyasnutrition — Qualified Nutritionists &amp; Doctors Panel</span>
               </div>
               <div className="flex items-center gap-3">
                 <Baby className="h-4 w-4 text-[#ED8053]" />
@@ -409,31 +412,42 @@ export default function HomePage() {
 
           {/* Right Booking Form */}
           <form onSubmit={handleBookConsultation} className="p-6 sm:p-8 lg:col-span-7 space-y-5">
-            {/* Mode Selector */}
+            {/* Mode Selector (Review Call Locked for Non-Paid Visitors) */}
             <div className="grid grid-cols-3 gap-2">
-              {[
-                { id: 'video', label: 'Video Call', icon: Video },
-                { id: 'audio', label: 'Audio Call', icon: PhoneCall },
-                { id: 'review_call', label: 'Review Call', icon: RefreshCw },
-              ].map((m) => {
-                const Icon = m.icon;
-                const active = consultMode === m.id;
-                return (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => setConsultMode(m.id as 'video' | 'audio' | 'review_call')}
-                    className={`flex flex-col items-center justify-center gap-1 rounded-2xl border p-3 text-xs font-semibold transition ${
-                      active
-                        ? 'border-[#1B3B2B] bg-[#1B3B2B] text-white'
-                        : 'border-[#1B3B2B]/15 bg-[#FAF8F5] text-[#1B3B2B]/75 hover:border-[#668D2D]'
-                    }`}
-                  >
-                    <Icon className="h-4 w-4" />
-                    <span>{m.label}</span>
-                  </button>
-                );
-              })}
+              <button
+                type="button"
+                onClick={() => setConsultMode('video')}
+                className={`flex flex-col items-center justify-center gap-1 rounded-2xl border p-3 text-xs font-semibold transition ${
+                  consultMode === 'video'
+                    ? 'border-[#1B3B2B] bg-[#1B3B2B] text-white'
+                    : 'border-[#1B3B2B]/15 bg-[#FAF8F5] text-[#1B3B2B]/75 hover:border-[#668D2D]'
+                }`}
+              >
+                <Video className="h-4 w-4" />
+                <span>Video Call</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setConsultMode('audio')}
+                className={`flex flex-col items-center justify-center gap-1 rounded-2xl border p-3 text-xs font-semibold transition ${
+                  consultMode === 'audio'
+                    ? 'border-[#1B3B2B] bg-[#1B3B2B] text-white'
+                    : 'border-[#1B3B2B]/15 bg-[#FAF8F5] text-[#1B3B2B]/75 hover:border-[#668D2D]'
+                }`}
+              >
+                <PhoneCall className="h-4 w-4" />
+                <span>Audio Call</span>
+              </button>
+
+              <Link
+                href="/plans"
+                title="Unlocks after purchasing a clinical package"
+                className="flex flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-[#1B3B2B]/20 bg-[#FAF8F5] p-3 text-[11px] font-semibold text-[#1B3B2B]/45 hover:border-[#ED8053]"
+              >
+                <Lock className="h-4 w-4 text-[#ED8053]" />
+                <span>Review Call (Paid)</span>
+              </Link>
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -488,7 +502,7 @@ export default function HomePage() {
                   <option>Fat Loss &amp; Metabolic Reset</option>
                   <option>Postpartum / Lactation Recovery</option>
                   <option>Super Gut &amp; Digestion</option>
-                  <option>Weekly Progress Review Call</option>
+                  <option>2-Min Pre-Consultation Enquiry</option>
                 </select>
               </div>
             </div>

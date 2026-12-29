@@ -1,21 +1,66 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { CalendarCheck, ShieldCheck, Stethoscope } from 'lucide-react';
+import { createClient } from '@/lib/supabase/client';
+import { isSuperAdmin, isNutritionist } from '@/lib/auth/roles';
 
 const DESKTOP_LINKS = [
   { href: '/', label: 'Home' },
   { href: '/tracker', label: 'Tracker' },
   { href: '/plans', label: 'Plans' },
   { href: '/learn', label: 'Learn' },
+  { href: '/about', label: 'About' },
   { href: '/profile', label: 'Profile' },
 ];
 
 export default function TopHeader() {
   const pathname = usePathname();
+  const [canSeeCoach, setCanSeeCoach] = useState(false);
+  const [canSeeAdmin, setCanSeeAdmin] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadRole() {
+      const supabase = createClient();
+      if (!supabase) return;
+
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+
+      if (!user) {
+        if (active) {
+          setCanSeeCoach(false);
+          setCanSeeAdmin(false);
+        }
+        return;
+      }
+
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('role')
+        .eq('id', user.id)
+        .maybeSingle();
+
+      const role = profile?.role ?? null;
+      const email = user.email ?? null;
+
+      if (active) {
+        setCanSeeAdmin(isSuperAdmin(email, role));
+        setCanSeeCoach(isNutritionist(role, email));
+      }
+    }
+
+    loadRole();
+    return () => {
+      active = false;
+    };
+  }, [pathname]);
 
   return (
     <header className="sticky top-0 z-40 w-full border-b border-[#1B3B2B]/10 bg-white/95 backdrop-blur-md">
@@ -50,7 +95,7 @@ export default function TopHeader() {
               <Link
                 key={item.href}
                 href={item.href}
-                className={`rounded-full px-4 py-2 text-sm font-medium transition-colors ${
+                className={`rounded-full px-3.5 py-2 text-sm font-medium transition-colors ${
                   isActive
                     ? 'bg-[#1B3B2B] text-white'
                     : 'text-[#1B3B2B]/80 hover:bg-[#FAF8F5] hover:text-[#1B3B2B]'
@@ -62,25 +107,29 @@ export default function TopHeader() {
           })}
         </nav>
 
-        {/* Right Actions: Coach / Admin Quick Access + Book CTA */}
+        {/* Right Actions: STRICTLY Role-Gated Coach & Admin + Book CTA */}
         <div className="flex items-center gap-2">
-          <Link
-            href="/coach"
-            title="Nutritionist Panel"
-            className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[#1B3B2B]/15 bg-[#FAF8F5] px-3 py-1.5 text-xs font-semibold text-[#1B3B2B] transition hover:border-[#668D2D] hover:text-[#668D2D]"
-          >
-            <Stethoscope className="h-3.5 w-3.5" />
-            <span>Coach</span>
-          </Link>
+          {canSeeCoach && (
+            <Link
+              href="/coach"
+              title="Nutritionist Panel"
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[#1B3B2B]/15 bg-[#FAF8F5] px-3 py-1.5 text-xs font-semibold text-[#1B3B2B] transition hover:border-[#668D2D] hover:text-[#668D2D]"
+            >
+              <Stethoscope className="h-3.5 w-3.5" />
+              <span>Coach</span>
+            </Link>
+          )}
 
-          <Link
-            href="/admin"
-            title="Super Admin Vault"
-            className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[#1B3B2B]/15 bg-[#FAF8F5] px-3 py-1.5 text-xs font-semibold text-[#1B3B2B] transition hover:border-[#ED8053] hover:text-[#ED8053]"
-          >
-            <ShieldCheck className="h-3.5 w-3.5" />
-            <span>Admin</span>
-          </Link>
+          {canSeeAdmin && (
+            <Link
+              href="/admin"
+              title="Owner Admin Vault"
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[#1B3B2B]/15 bg-[#FAF8F5] px-3 py-1.5 text-xs font-semibold text-[#1B3B2B] transition hover:border-[#ED8053] hover:text-[#ED8053]"
+            >
+              <ShieldCheck className="h-3.5 w-3.5" />
+              <span>Admin</span>
+            </Link>
+          )}
 
           <Link
             href="/#consultations"
@@ -94,4 +143,3 @@ export default function TopHeader() {
     </header>
   );
 }
-

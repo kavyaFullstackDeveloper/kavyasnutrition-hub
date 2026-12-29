@@ -1,14 +1,13 @@
-'use client';
-
 import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { Phone, Mail, Globe } from 'lucide-react';
 import {
-  MessageCircle,
-  Phone,
-  Mail,
-  Globe,
-} from 'lucide-react';
+  KAVYA_SOCIALS,
+  SURGICONNECT_SOCIALS,
+  VIKRAM_HOSPITALS_SOCIALS,
+  SocialIconStrip,
+} from '@/components/layout/SocialLinks';
 
 export default function GlobalFooter() {
   return (
@@ -16,7 +15,7 @@ export default function GlobalFooter() {
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-10 md:grid-cols-4">
           {/* Brand Column */}
-          <div className="md:col-span-2 space-y-4">
+          <div className="md:col-span-2 space-y-5">
             <div className="flex items-center gap-3">
               <div className="relative h-11 w-11 overflow-hidden rounded-full border border-white/20 bg-white">
                 <Image
@@ -37,77 +36,51 @@ export default function GlobalFooter() {
               </div>
             </div>
             <p className="max-w-md text-sm leading-relaxed text-[#FAF8F5]/80">
-              Evidence-based clinical nutrition, metabolic wellness, diabetes remission,
-              PCOD fertility, and maternal health programs led by Kavya Yadla &amp;
-              Dr. Kishore.
+              Evidence-based clinical nutrition &amp; metabolic wellness led by{' '}
+              <strong className="text-white">Kavyasnutrition</strong> — supported by our
+              Qualified Nutritionists &amp; Doctors Panel from{' '}
+              <strong className="text-white">SurgiConnect</strong> &amp;{' '}
+              <strong className="text-white">Vikram Hospitals</strong>.
             </p>
-            {/* Social Icons */}
-            <div className="flex flex-wrap items-center gap-3 pt-2">
-              <a
-                href="https://instagram.com/kavyasnutrition"
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="Instagram @kavyasnutrition"
-                className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-[#ED8053]"
-              >
-                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
-                  <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
-                  <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
-                </svg>
-              </a>
-              <a
-                href="https://youtube.com/@kavyasnutrition"
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="YouTube @kavyasnutrition"
-                className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-[#ED8053]"
-              >
-                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M2.5 17a24.12 24.12 0 0 1 0-10 2 2 0 0 1 1.4-1.4 49.56 49.56 0 0 1 16.2 0A2 2 0 0 1 21.5 7a24.12 24.12 0 0 1 0 10 2 2 0 0 1-1.4 1.4 49.55 49.55 0 0 1-16.2 0A2 2 0 0 1 2.5 17" />
-                  <path d="m10 15 5-3-5-3z" />
-                </svg>
-              </a>
-              <a
-                href="https://linkedin.com/company/kavyasnutrition"
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="LinkedIn @kavyasnutrition"
-                className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-[#ED8053]"
-              >
-                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z" />
-                  <rect width="4" height="12" x="2" y="9" />
-                  <circle cx="4" cy="4" r="2" />
-                </svg>
-              </a>
-              <a
-                href="https://wa.me/919553591993"
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="WhatsApp Kavyasnutrition"
-                className="flex h-9 w-9 items-center justify-center rounded-full bg-[#668D2D] text-white transition hover:bg-[#ED8053]"
-              >
-                <MessageCircle className="h-4 w-4" />
-              </a>
-              <span className="text-xs font-medium text-[#FAF8F5]/75">
-                @kavyasnutrition
-              </span>
+
+            {/* Social Strips */}
+            <div className="space-y-4">
+              <div className="space-y-1.5">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-white/60">
+                  Kavyasnutrition (@kavyasnutrition)
+                </p>
+                <SocialIconStrip items={KAVYA_SOCIALS} variant="dark" />
+              </div>
+
+              <div className="flex flex-wrap gap-8">
+                <div className="space-y-1.5">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-white/60">
+                    Partner: SurgiConnect
+                  </p>
+                  <SocialIconStrip items={SURGICONNECT_SOCIALS} variant="dark" />
+                </div>
+
+                <div className="space-y-1.5">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-white/60">
+                    Partner: Vikram Hospitals
+                  </p>
+                  <SocialIconStrip items={VIKRAM_HOSPITALS_SOCIALS} variant="dark" />
+                </div>
+              </div>
             </div>
           </div>
 
-          {/* Quick Links */}
+          {/* Explore */}
           <div>
             <h4 className="font-editorial text-sm font-semibold uppercase tracking-wider text-[#ED8053]">
               Explore
             </h4>
             <ul className="mt-4 space-y-2.5 text-sm text-[#FAF8F5]/80">
-              <li><Link href="/plans" className="hover:text-white transition">Transformation Packages</Link></li>
+              <li><Link href="/plans" className="hover:text-white transition">Clinical Packages</Link></li>
               <li><Link href="/tracker" className="hover:text-white transition">Meal Plate Tracker</Link></li>
               <li><Link href="/learn" className="hover:text-white transition">Clinical Learn Hub</Link></li>
-              <li><Link href="/profile" className="hover:text-white transition">Client &amp; Family Profiles</Link></li>
-              <li><Link href="/coach" className="hover:text-white transition">Nutritionist Panel</Link></li>
-              <li><Link href="/admin" className="hover:text-white transition">Super Admin Vault</Link></li>
+              <li><Link href="/about" className="hover:text-white transition">About Us &amp; Partners</Link></li>
+              <li><Link href="/profile" className="hover:text-white transition">Client &amp; Family Profile</Link></li>
             </ul>
           </div>
 
@@ -152,7 +125,7 @@ export default function GlobalFooter() {
 
         <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-white/10 pt-6 text-xs text-[#FAF8F5]/60 sm:flex-row">
           <p>© 2026 Kavyasnutrition Hub. All rights reserved.</p>
-          <p>Global Clinical Nutrition &amp; Metabolic Wellness · India &amp; Worldwide</p>
+          <p>In collaboration with SurgiConnect &amp; Vikram Hospitals</p>
         </div>
       </div>
     </footer>
