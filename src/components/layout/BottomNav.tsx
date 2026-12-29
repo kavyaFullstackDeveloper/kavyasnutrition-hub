@@ -3,11 +3,19 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Home, UtensilsCrossed, Sparkles, BookOpen, User } from 'lucide-react';
+import {
+  Home,
+  UtensilsCrossed,
+  Dumbbell,
+  Sparkles,
+  BookOpen,
+  User,
+} from 'lucide-react';
 
 const NAV_TABS = [
   { href: '/', label: 'Home', icon: Home },
   { href: '/tracker', label: 'Tracker', icon: UtensilsCrossed },
+  { href: '/fitness', label: 'Fitness', icon: Dumbbell },
   { href: '/plans', label: 'Plans', icon: Sparkles },
   { href: '/learn', label: 'Learn', icon: BookOpen },
   { href: '/profile', label: 'Profile', icon: User },
@@ -22,7 +30,7 @@ export default function BottomNav() {
       className="fixed bottom-0 left-0 right-0 z-50 border-t border-[#1B3B2B]/10 bg-white/95 backdrop-blur-lg md:hidden"
       style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
     >
-      <div className="mx-auto grid h-16 max-w-lg grid-cols-5">
+      <div className="mx-auto grid h-16 max-w-lg grid-cols-6">
         {NAV_TABS.map((tab) => {
           const Icon = tab.icon;
           const isActive =

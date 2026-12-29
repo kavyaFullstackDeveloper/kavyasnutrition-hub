@@ -1,7 +1,7 @@
-
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
 import {
   ShieldCheck,
   UserPlus,
@@ -12,12 +12,18 @@ import {
   CreditCard,
   Sparkles,
   Trash2,
+  MessageCircle,
+  ExternalLink,
+  Ticket,
+  Copy,
 } from 'lucide-react';
+import PendingUpiVerifications from '@/components/admin/PendingUpiVerifications';
 
 interface AdminUser {
   id: string;
   name: string;
   email: string;
+  phone?: string;
   role: 'Primary Super Admin' | 'Co-Admin';
 }
 
@@ -31,17 +37,25 @@ interface PartnerTeam {
   isVerified: boolean;
 }
 
+interface VipPassCode {
+  code: string;
+  used: boolean;
+  createdAt: string;
+}
+
 const INITIAL_ADMINS: AdminUser[] = [
   {
     id: 'adm-1',
     name: 'Kavya Yadla',
-    email: 'kavyasnutrition@gmail.com',
+    email: 'kavya.why@gmail.com',
+    phone: '9553591993',
     role: 'Primary Super Admin',
   },
   {
     id: 'adm-2',
-    name: 'Dr. Kishore',
-    email: 'drkishore@kavyasnutrition.com',
+    name: 'Kavyasnutrition',
+    email: 'kavyasnutrition@gmail.com',
+    phone: '9553591993',
     role: 'Primary Super Admin',
   },
 ];
@@ -71,8 +85,13 @@ export default function SuperAdminVaultPage() {
   const [admins, setAdmins] = useState<AdminUser[]>(INITIAL_ADMINS);
   const [newAdminName, setNewAdminName] = useState('');
   const [newAdminEmail, setNewAdminEmail] = useState('');
+  const [newAdminPhone, setNewAdminPhone] = useState('');
 
   const [partners, setPartners] = useState<PartnerTeam[]>(INITIAL_PARTNERS);
+
+  // 1-Time VIP Pass Codes for Old Paid Clients
+  const [vipCodes, setVipCodes] = useState<VipPassCode[]>([]);
+  const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
   // Dual-Currency Razorpay Test Checkout State
   const [testCurrency, setTestCurrency] = useState<'INR' | 'USD' | 'EUR' | 'GBP'>('INR');
@@ -81,31 +100,81 @@ export default function SuperAdminVaultPage() {
   const [orderResult, setOrderResult] = useState<string | null>(null);
   const [creatingOrder, setCreatingOrder] = useState(false);
 
+  useEffect(() => {
+    const savedAdmins = localStorage.getItem('kh_admin_roster');
+    if (savedAdmins) {
+      const parsed: AdminUser[] = JSON.parse(savedAdmins);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        setAdmins(parsed);
+      }
+    }
+
+    const savedVip = localStorage.getItem('kh_vip_codes');
+    if (savedVip) {
+      setVipCodes(JSON.parse(savedVip));
+    }
+  }, []);
+
+  const persistAdmins = (next: AdminUser[]) => {
+    setAdmins(next);
+    localStorage.setItem('kh_admin_roster', JSON.stringify(next));
+  };
+
   const handleAddCoAdmin = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newAdminName.trim() || !newAdminEmail.trim()) return;
+    if (!newAdminName.trim() || (!newAdminEmail.trim() && !newAdminPhone.trim())) return;
 
-    setAdmins((prev) => [
-      ...prev,
+    const next: AdminUser[] = [
+      ...admins,
       {
-        id: `adm-${Date.now()}`,
-        name: newAdminName.trim(),
-        email: newAdminEmail.trim(),
-        role: 'Co-Admin',
-      },
-    ]);
-    setNewAdminName('');
-    setNewAdminEmail('');
+        id: `adm-${Date.now()}`, name: newAdminName.trim(), email: newAdminEmail.trim().toLowerCase(), phone: newAdminPhone.trim(), role: 'Co-Admin', }, ]; persistAdmins(next); setNewAdminName(''); setNewAdminEmail(''); setNewAdminPhone(''); };  const handleRemoveCoAdmin = (id: string) => { const next = admins.filter((a) => a.id !== id); persistAdmins(next); };  const togglePartnerVerification = (id: string) => { setPartners((prev) => prev.map((p) => (p.id === id ? { ...p, isVerified: !p.isVerified } : p)) ); };  const generateVipPassCode = () => { const code = `KN-VIP-${Math.floor(1000 + Math.random() * 9000)}`;
+    const next: VipPassCode[] = [
+      { code, used: false, createdAt: new Date().toLocaleDateString('en-IN') },
+      ...vipCodes,
+    ];
+    setVipCodes(next);
+    localStorage.setItem('kh_vip_codes', JSON.stringify(next));
   };
 
-  const handleRemoveCoAdmin = (id: string) => {
-    setAdmins((prev) => prev.filter((a) => a.id !== id));
+  const copyVipCode = (code: string) => {
+    navigator.clipboard.writeText(code);
+    setCopiedCode(code);
+    setTimeout(() => setCopiedCode(null), 1500);
   };
 
-  const togglePartnerVerification = (id: string) => {
-    setPartners((prev) =>
-      prev.map((p) => (p.id === id ? { ...p, isVerified: !p.isVerified } : p))
-    );
+  const removeVipCode = (code: string) => {
+    const next = vipCodes.filter((v) => v.code !== code);
+    setVipCodes(next);
+    localStorage.setItem('kh_vip_codes', JSON.stringify(next));
+  };
+
+  const handleSendWhatsAppSummary = () => {
+    const localRaw = localStorage.getItem('kh_pending_upi_orders');
+    const orders: Array<{
+      status: string;
+      amount: number;
+      referral_code?: string | null;
+    }> = localRaw ? JSON.parse(localRaw) : [];
+
+    const paidOrders = orders.filter((o) => o.status === 'paid');
+    const totalRevenue = paidOrders.reduce((s, o) => s + Number(o.amount || 0), 0);
+    const coachPayouts = paidOrders
+      .filter((o) => (o.referral_code || '').startsWith('KN-COACH-'))
+      .reduce((s, o) => s + Number(o.amount || 0) * 0.15, 0);
+    const clientRewards = paidOrders
+      .filter((o) => (o.referral_code || '').startsWith('KN-CL-'))
+      .reduce((s, o) => s + Number(o.amount || 0) * 0.05, 0);
+    const pendingCount = orders.filter((o) => o.status === 'pending_verification').length;
+    const unusedVip = vipCodes.filter((v) => !v.used).length;
+
+    const msg = encodeURIComponent(
+      `*Kavyasnutrition Daily Admin Report*\n` +
+        `• Total Paid Subscribers: ${paidOrders.length}\n` +
+        `• Total Revenue: ₹${totalRevenue.toLocaleString('en-IN')}\n` +
+        `• Coach Commissions (15%): ₹${coachPayouts.toFixed(0)}\n` +
+        `• Client Referral Rewards (5%): ₹${clientRewards.toFixed(0)}\n` +
+        `• Pending UPI Verifications: ${pendingCount}\n` +
+        `• Active Unused VIP Codes: ${unusedVip}` );  window.open(`https://wa.me/919553591993?text=${msg}`, '_blank', 'noopener,noreferrer');
   };
 
   const handleTestRazorpayOrder = async () => {
@@ -137,7 +206,7 @@ export default function SuperAdminVaultPage() {
   return (
     <div className="mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6 lg:px-8">
       {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-[#ED8053]/15 px-3 py-1 text-xs font-semibold text-[#D96A3D]">
             <ShieldCheck className="h-3.5 w-3.5" />
@@ -147,9 +216,34 @@ export default function SuperAdminVaultPage() {
             Platform Control Center
           </h1>
           <p className="mt-1 text-sm text-[#1B3B2B]/70">
-            Master administration for Kavya Yadla, Dr. Kishore, Co-Admins, parallel partner
-            teams, and global Razorpay dual-currency billing.
+            Master administration for Super Admins, Co-Admins (Gmail/Phone), VIP Pass Codes,
+            UPI Verifications, referral payouts, and dual-currency billing.
           </p>
+        </div>
+
+        <div className="flex flex-wrap gap-2.5">
+          <button
+            type="button"
+            onClick={handleSendWhatsAppSummary}
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#668D2D] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#1B3B2B]"
+          >
+            <MessageCircle className="h-3.5 w-3.5" />
+            <span>Send Paid Summary to WhatsApp</span>
+          </button>
+          <Link
+            href="/checkout?package=clinical-consultation-999&currency=INR"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#1B3B2B]/15 bg-white px-4 py-2 text-xs font-semibold text-[#1B3B2B] transition hover:border-[#ED8053]"
+          >
+            <CreditCard className="h-3.5 w-3.5 text-[#ED8053]" />
+            <span>Preview Checkout</span>
+          </Link>
+          <Link
+            href="/plans"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#1B3B2B] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#27533D]"
+          >
+            <span>Packages</span>
+            <ExternalLink className="h-3.5 w-3.5" />
+          </Link>
         </div>
       </div>
 
@@ -178,23 +272,43 @@ export default function SuperAdminVaultPage() {
         })}
       </div>
 
-      {/* Main Grid: Super Admins + Partner Team Approvals */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Left: Manage Super Admins & Co-Admins */}
-        <div className="wellness-card p-6 lg:col-span-6 space-y-5">
-          <h2 className="font-editorial text-xl font-bold text-[#1B3B2B]">
-            Super Admins &amp; Co-Admins
-          </h2>
+      {/* Live Pending UPI Verifications Queue */}
+      <PendingUpiVerifications />
 
-          <div className="space-y-2.5">
-            {admins.map((admin) => (
+      {/* 1-Time VIP Pass Code Generator (For Old Paid Clients) */}
+      <section className="wellness-card p-6 space-y-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="font-editorial text-xl font-bold text-[#1B3B2B] flex items-center gap-2">
+              <Ticket className="h-5 w-5 text-[#ED8053]" />
+              1-Time VIP Pass Codes (Old Paid Clients)
+            </h2>
+            <p className="text-xs text-[#1B3B2B]/65">
+              Generate a unique one-time code so existing paid clients unlock all premium features
+              free without paying again.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={generateVipPassCode}
+            className="shrink-0 inline-flex items-center gap-1.5 rounded-full bg-[#ED8053] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#D96A3D]"
+          >
+            <Ticket className="h-3.5 w-3.5" />
+            <span>Generate 1-Time VIP Code</span>
+          </button>
+        </div>
+
+        {vipCodes.length > 0 && (
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+            {vipCodes.map((item) => (
               <div
-                key={admin.id}
-                className="flex items-center justify-between rounded-2xl bg-[#FAF8F5] px-4 py-3 border border-[#1B3B2B]/10"
+                key={item.code}
+                className="flex items-center justify-between rounded-xl border border-[#1B3B2B]/10 bg-[#FAF8F5] px-3.5 py-2.5"
               >
                 <div>
-                  <p className="text-sm font-bold text-[#1B3B2B]">{admin.name}</p>
-                  <p className="text-xs text-[#1B3B2B]/65">{admin.email}</p>
+                  <p className={`text-sm font-bold tracking-wide ${item.used ? 'line-through text-[#1B3B2B]/40' : 'text-[#1B3B2B]'}`}> {item.code} </p> <p className="text-[10px] text-[#1B3B2B]/55"> {item.used ? 'Used' : 'Unused · Ready'} · {item.createdAt} </p> </div> <div className="flex items-center gap-1"> {!item.used && ( <button type="button" onClick={() => copyVipCode(item.code)} className="rounded-lg p-1.5 text-[#1B3B2B]/60 hover:bg-white hover:text-[#668D2D]" title="Copy code" > {copiedCode === item.code ? ( <CheckCircle2 className="h-4 w-4 text-[#668D2D]" /> ) : ( <Copy className="h-4 w-4" /> )} </button> )} <button type="button" onClick={() => removeVipCode(item.code)} className="rounded-lg p-1.5 text-[#1B3B2B]/40 hover:bg-white hover:text-[#ED8053]" title="Delete code" > <Trash2 className="h-4 w-4" /> </button> </div> </div> ))} </div> )} </section>  {/* Main Grid: Super Admins + Partner Team Approvals */} <div className="grid grid-cols-1 gap-6 lg:grid-cols-12"> {/* Left: Manage Super Admins & Co-Admins (Email or Phone) */} <div className="wellness-card p-6 lg:col-span-6 space-y-5"> <h2 className="font-editorial text-xl font-bold text-[#1B3B2B]"> Super Admins &amp; Co-Admins </h2>  <div className="space-y-2.5"> {admins.map((admin) => ( <div key={admin.id} className="flex items-center justify-between rounded-2xl bg-[#FAF8F5] px-4 py-3 border border-[#1B3B2B]/10" > <div> <p className="text-sm font-bold text-[#1B3B2B]">{admin.name}</p> <p className="text-xs text-[#1B3B2B]/65"> {admin.email || '—'}
+ {admin.phone ? `· ${admin.phone}` : ''}
+                  </p>
                 </div>
                 <div className="flex items-center gap-2">
                   <span
@@ -223,23 +337,29 @@ export default function SuperAdminVaultPage() {
 
           <form onSubmit={handleAddCoAdmin} className="space-y-3 border-t border-[#1B3B2B]/10 pt-4">
             <p className="text-xs font-bold uppercase tracking-wider text-[#1B3B2B]/65 flex items-center gap-1.5">
-              <UserPlus className="h-3.5 w-3.5 text-[#ED8053]" /> Add New Co-Admin
+              <UserPlus className="h-3.5 w-3.5 text-[#ED8053]" /> Add New Co-Admin (Gmail or Phone)
             </p>
+            <input
+              required
+              type="text"
+              value={newAdminName}
+              onChange={(e) => setNewAdminName(e.target.value)}
+              placeholder="Full Name"
+              className="w-full rounded-xl border border-[#1B3B2B]/15 bg-[#FAF8F5] px-3 py-2 text-xs outline-none focus:border-[#ED8053]"
+            />
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <input
-                required
-                type="text"
-                value={newAdminName}
-                onChange={(e) => setNewAdminName(e.target.value)}
-                placeholder="Full Name"
-                className="w-full rounded-xl border border-[#1B3B2B]/15 bg-[#FAF8F5] px-3 py-2 text-xs outline-none focus:border-[#ED8053]"
-              />
-              <input
-                required
                 type="email"
                 value={newAdminEmail}
                 onChange={(e) => setNewAdminEmail(e.target.value)}
-                placeholder="email@kavyasnutrition.com"
+                placeholder="email@gmail.com"
+                className="w-full rounded-xl border border-[#1B3B2B]/15 bg-[#FAF8F5] px-3 py-2 text-xs outline-none focus:border-[#ED8053]"
+              />
+              <input
+                type="tel"
+                value={newAdminPhone}
+                onChange={(e) => setNewAdminPhone(e.target.value)}
+                placeholder="Phone (+91…)"
                 className="w-full rounded-xl border border-[#1B3B2B]/15 bg-[#FAF8F5] px-3 py-2 text-xs outline-none focus:border-[#ED8053]"
               />
             </div>
@@ -308,8 +428,7 @@ export default function SuperAdminVaultPage() {
             API: /api/razorpay/create-order
           </span>
         </div>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div>
             <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-white/70">
               Package Name

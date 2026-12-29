@@ -21,7 +21,6 @@ import {
   Dumbbell,
   BookOpen,
 } from 'lucide-react';
-import { createClient } from '@/lib/supabase/client';
 
 type Currency = 'INR' | 'USD' | 'EUR' | 'GBP';
 
@@ -109,41 +108,16 @@ export default function HomePage() {
   const [bookingPhone, setBookingPhone] = useState('');
   const [bookingTopic, setBookingTopic] = useState('Diabetes / HbA1c Remission');
   const [bookingDate, setBookingDate] = useState('2026-12-30');
-  const [bookingStatus, setBookingStatus] = useState<string | null>(null);
-  const [isBooking, setIsBooking] = useState(false);
 
-  const handleBookConsultation = async (e: React.FormEvent) => {
+  const handleBookConsultation = (e: React.FormEvent) => {
     e.preventDefault();
-    setIsBooking(true);
-    setBookingStatus(null);
-
-    try {
-      const supabase = createClient();
-      if (supabase) {
-        const {
-          data: { user },
-        } = await supabase.auth.getUser();
-
-        if (user) {
-          await supabase.from('consultations').insert({
-            client_id: user.id,
-            mode: consultMode,
-            scheduled_at: new Date(`${bookingDate}T10:00:00Z`).toISOString(),
-            topic: bookingTopic,
-            notes: `Preferred slot: ${selectedSlot} | Contact: ${bookingPhone || bookingName}`,
-            status: 'pending',
-          });
-        }
-      }
-
-      setBookingStatus(
-        `Request confirmed! Your ${consultMode.toUpperCase()} Consultation for ${bookingDate} at ${selectedSlot} has been submitted.`
-      );
-      setBookingName('');
-      setBookingPhone('');
-    } finally {
-      setIsBooking(false);
-    }
+    const params = new URLSearchParams({
+      package: 'clinical-consultation-999',
+      currency: 'INR',
+      date: bookingDate,
+      slot: selectedSlot,
+    });
+    window.location.href = `/checkout?${params.toString()}`;
   };
 
   return (
@@ -376,14 +350,14 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 4. VIDEO / AUDIO CONSULTATION BOOKING */}
+      {/* 4. VIDEO / AUDIO CONSULTATION BOOKING (PAID ₹999) */}
       <section id="consultations" className="scroll-mt-24 wellness-card overflow-hidden">
         <div className="grid grid-cols-1 lg:grid-cols-12">
           {/* Left Info Panel */}
           <div className="bg-[#FAF8F5] p-6 sm:p-8 lg:col-span-5 space-y-5 border-b lg:border-b-0 lg:border-r border-[#1B3B2B]/10">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-[#ED8053]/15 px-3 py-1 text-xs font-semibold text-[#D96A3D]">
               <CalendarCheck className="h-3.5 w-3.5" />
-              Direct Clinical Access
+              Paid Clinical Access · ₹999
             </span>
             <h2 className="font-editorial text-2xl font-bold text-[#1B3B2B] sm:text-3xl">
               Book a Consultation
@@ -530,19 +504,11 @@ export default function HomePage() {
               </div>
             </div>
 
-            {bookingStatus && (
-              <div className="flex items-center gap-2 rounded-2xl border border-[#668D2D]/30 bg-[#668D2D]/10 px-4 py-3 text-xs font-semibold text-[#1B3B2B]">
-                <CheckCircle2 className="h-4 w-4 text-[#668D2D]" />
-                <span>{bookingStatus}</span>
-              </div>
-            )}
-
             <button
               type="submit"
-              disabled={isBooking}
-              className="w-full rounded-full bg-[#1B3B2B] px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#27533D] disabled:opacity-60"
+              className="w-full rounded-full bg-[#1B3B2B] px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#27533D]"
             >
-              {isBooking ? 'Confirming Slot…' : 'Confirm Consultation Request'}
+              Proceed to Pay ₹999 &amp; Upload Reports →
             </button>
           </form>
         </div>

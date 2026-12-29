@@ -38,6 +38,7 @@ interface SavedMealLog {
   slot: MealSlot;
   slotLabel: string;
   photoUrl: string | null;
+  plateDescription: string;
   entries: LoggedMealEntry[];
   totals: {
     calories: number;
@@ -88,6 +89,7 @@ export default function TrackerPage() {
   const [selectedSlot, setSelectedSlot] = useState<MealSlot>('lunch');
   const [platePhotoUrl, setPlatePhotoUrl] = useState<string | null>(null);
   const [platePhotoFile, setPlatePhotoFile] = useState<File | null>(null);
+  const [plateDescription, setPlateDescription] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [selectedFood, setSelectedFood] = useState<RawFoodItem>(RAW_FOOD_NUTRIENT_BANK[0]);
@@ -174,10 +176,19 @@ export default function TrackerPage() {
     );
   };
 
+  const canSubmit = draftEntries.length > 0 || Boolean(platePhotoUrl && plateDescription.trim());
+
   const handleSaveMealLog = async () => {
-    if (draftEntries.length === 0) return;
+    if (!canSubmit) return;
     setSavingMeal(true);
     setToast(null);
+
+    const combinedNotes = [
+      plateDescription.trim() ? `Plate Items: ${plateDescription.trim()}` : '',
+      mealNotes.trim() ? `Notes: ${mealNotes.trim()}` : '',
+    ]
+      .filter(Boolean)
+      .join(' | ');
 
     try {
       let uploadedPhotoUrl = platePhotoUrl;
@@ -211,7 +222,7 @@ export default function TrackerPage() {
             total_fat_g: Number(draftTotals.fat.toFixed(1)),
             total_fiber_g: Number(draftTotals.fiber.toFixed(1)),
             protocol_tags: selectedProtocols,
-            client_notes: mealNotes,
+            client_notes: combinedNotes,
           });
         }
       }
@@ -224,10 +235,11 @@ export default function TrackerPage() {
         slot: selectedSlot,
         slotLabel,
         photoUrl: uploadedPhotoUrl,
+        plateDescription: plateDescription.trim(),
         entries: draftEntries,
         totals: { ...draftTotals },
         protocolTags: selectedProtocols,
-        notes: mealNotes,
+        notes: mealNotes.trim(),
         loggedAt: new Date().toLocaleTimeString('en-IN', {
           hour: '2-digit',
           minute: '2-digit',
@@ -238,9 +250,10 @@ export default function TrackerPage() {
       setDraftEntries([]);
       setPlatePhotoUrl(null);
       setPlatePhotoFile(null);
+      setPlateDescription('');
       setMealNotes('');
       if (photoInputRef.current) photoInputRef.current.value = '';
-      setToast(`${slotLabel} plate logged & saved!`);
+      setToast(`${slotLabel} plate logged & shared with your coach!`);
     } finally {
       setSavingMeal(false);
     }
@@ -393,6 +406,20 @@ export default function TrackerPage() {
               />
             </label>
 
+            {/* Optional Plate Description Input Box (Visible to Client & Coach) */}
+            <div className="space-y-1.5">
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-[#1B3B2B]/65">
+                What&apos;s on your plate? (Optional — Visible to You &amp; Coach)
+              </label>
+              <textarea
+                rows={2}
+                value={plateDescription}
+                onChange={(e) => setPlateDescription(e.target.value)}
+                placeholder="Optional: Type items & portions (e.g., 2 ragi mudda, palak dal, 2 boiled eggs, cucumber salad)…"
+                className="w-full rounded-xl border border-[#1B3B2B]/15 bg-[#FAF8F5] px-3.5 py-2.5 text-xs outline-none focus:border-[#ED8053]"
+              />
+            </div>
+
             <div className="space-y-3">
               <div className="relative">
                 <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#1B3B2B]/45" />
@@ -495,7 +522,7 @@ export default function TrackerPage() {
                 <div className="rounded-2xl border border-dashed border-[#1B3B2B]/15 bg-[#FAF8F5] p-8 text-center">
                   <Sparkles className="mx-auto h-7 w-7 text-[#1B3B2B]/30" />
                   <p className="mt-2 text-xs text-[#1B3B2B]/65">
-                    Select a raw food item and click &ldquo;Add&rdquo; to build this plate.
+                    Select raw food items to evaluate macros, or upload a photo + optional plate note.
                   </p>
                 </div>
               ) : (
@@ -585,7 +612,7 @@ export default function TrackerPage() {
 
             <button
               type="button"
-              disabled={draftEntries.length === 0 || savingMeal}
+              disabled={!canSubmit || savingMeal}
               onClick={handleSaveMealLog}
               className="w-full rounded-full bg-[#1B3B2B] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#27533D] disabled:opacity-50"
             >
@@ -618,9 +645,16 @@ export default function TrackerPage() {
                         {Math.round(log.totals.calories)} kcal
                       </span>
                     </div>
-                    <p className="text-xs text-[#1B3B2B]/75">
-                      {log.entries.map((e) => `${e.name} (${e.rawGrams}g)`).join(', ')}
-                    </p>
+                    {log.plateDescription && (
+                      <p className="text-xs font-medium text-[#1B3B2B] bg-[#FAF8F5] rounded-lg px-2.5 py-1.5 border border-[#1B3B2B]/10">
+                        {log.plateDescription}
+                      </p>
+                    )}
+                    {log.entries.length > 0 && (
+                      <p className="text-xs text-[#1B3B2B]/75">
+                        {log.entries.map((e) => `${e.name} (${e.rawGrams}g)`).join(', ')}
+                      </p>
+                    )}
                     <p className="text-[11px] font-semibold text-[#D96A3D]">
                       C {log.totals.carbs.toFixed(1)}g · P {log.totals.protein.toFixed(1)}g · Fat{' '}
                       {log.totals.fat.toFixed(1)}g · Fiber {log.totals.fiber.toFixed(1)}g

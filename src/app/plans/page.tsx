@@ -1,10 +1,8 @@
-
 'use client';
 
 import React, { useState } from 'react';
 import Link from 'next/link';
 import {
-  Sparkles,
   CheckCircle2,
   Globe,
   PhoneCall,
@@ -12,6 +10,7 @@ import {
   ArrowRight,
   Clock,
   ShieldCheck,
+  CreditCard,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 
@@ -255,6 +254,29 @@ export default function PlansPage() {
         </div>
       </div>
 
+      {/* App-Only Subscription Highlight */}
+      <div className="wellness-card flex flex-col items-start justify-between gap-4 border-[#668D2D]/30 bg-[#FAF8F5] p-5 sm:flex-row sm:items-center">
+        <div>
+          <span className="text-[10px] font-bold uppercase tracking-wider text-[#668D2D]">
+            Self-Guided Access
+          </span>
+          <h2 className="font-editorial text-lg font-bold text-[#1B3B2B]">
+            App-Only Subscription (Meal Plate Tracker + Learn Hub)
+          </h2>
+          <p className="text-xs text-[#1B3B2B]/70">
+            Track daily calories, 40:30:30 macros &amp; 30g/day fiber even without 1-on-1
+            coaching.
+          </p>
+        </div>
+        <Link
+          href={`/checkout?package=app-subscription&currency=${currency}`}
+          className="inline-flex shrink-0 items-center gap-2 rounded-full bg-[#ED8053] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#D96A3D]"
+        >
+          <CreditCard className="h-4 w-4" />
+          <span>Proceed to Checkout ({currency === 'INR' ? '₹499/mo' : '$7/mo'})</span>
+        </Link>
+      </div>
+
       {/* 8 Packages Grid */}
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
         {EIGHT_PACKAGES.map((pkg) => (
@@ -294,10 +316,10 @@ export default function PlansPage() {
               </ul>
 
               <Link
-                href="/profile"
+                href={`/checkout?package=${pkg.id}&currency=${currency}`}
                 className="inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[#1B3B2B] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#ED8053]"
               >
-                <span>Select &amp; Fill Profile</span>
+                <span>Proceed to Checkout</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
@@ -323,7 +345,7 @@ export default function PlansPage() {
         </div>
         <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[#1B3B2B]/10 px-3 py-1 text-[11px] font-semibold text-[#1B3B2B]">
           <ShieldCheck className="h-3.5 w-3.5 text-[#668D2D]" />
-          Step: Profile → Pay → Unlock
+          Step: Pay → Verify → Unlock
         </span>
       </div>
 

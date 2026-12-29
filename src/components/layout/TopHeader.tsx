@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
-import { CalendarCheck, ShieldCheck, Stethoscope } from 'lucide-react';
+import { CalendarCheck, Dumbbell, ShieldCheck, Stethoscope } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { isSuperAdmin, isNutritionist } from '@/lib/auth/roles';
 
@@ -26,6 +26,40 @@ export default function TopHeader() {
     let active = true;
 
     async function loadRole() {
+      // 1. Check local Admin session first (works for kavyasnutrition@gmail.com / kavya.why@gmail.com / 9553591993)
+      const localEmail = (localStorage.getItem('kh_user_email') || '').toLowerCase();
+      const localPhone = (localStorage.getItem('kh_user_phone') || '').replace(/\D/g, '');
+      const localTier = localStorage.getItem('kh_subscription_tier');
+
+      const defaultAdmins = ['kavya.why@gmail.com', 'kavyasnutrition@gmail.com'];
+      const savedAdminsRaw = localStorage.getItem('kh_admin_roster');
+      const savedAdmins: Array<{ email?: string; phone?: string }> = savedAdminsRaw
+        ? JSON.parse(savedAdminsRaw)
+        : [];
+      const dynamicEmails = savedAdmins
+        .map((a) => (a.email || '').toLowerCase())
+        .filter(Boolean);
+      const dynamicPhones = savedAdmins
+        .map((a) => (a.phone || '').replace(/\D/g, ''))
+        .filter(Boolean);
+
+      const isLocalAdmin =
+        localTier === 'admin' ||
+        (localEmail && [...defaultAdmins, ...dynamicEmails].includes(localEmail)) ||
+        (localPhone &&
+          ['9553591993', ...dynamicPhones].some((p) =>
+            localPhone.endsWith(p.slice(-10))
+          ));
+
+      if (isLocalAdmin) {
+        if (active) {
+          setCanSeeAdmin(true);
+          setCanSeeCoach(true);
+        }
+        return;
+      }
+
+      // 2. Fallback: Supabase Auth check
       const supabase = createClient();
       if (!supabase) return;
 
@@ -61,6 +95,8 @@ export default function TopHeader() {
       active = false;
     };
   }, [pathname]);
+
+  const isFitnessActive = pathname.startsWith('/fitness');
 
   return (
     <header className="sticky top-0 z-40 w-full border-b border-[#1B3B2B]/10 bg-white/95 backdrop-blur-md">
@@ -105,6 +141,19 @@ export default function TopHeader() {
               </Link>
             );
           })}
+
+          {/* Iconic Fitness Adda Pill */}
+          <Link
+            href="/fitness"
+            className={`ml-1 inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-semibold transition-all ${
+              isFitnessActive
+                ? 'bg-[#ED8053] text-white shadow-sm'
+                : 'border border-[#ED8053]/30 bg-[#ED8053]/10 text-[#D96A3D] hover:bg-[#ED8053] hover:text-white'
+            }`}
+          >
+            <Dumbbell className="h-3.5 w-3.5" />
+            <span>Fitness Adda</span>
+          </Link>
         </nav>
 
         {/* Right Actions: STRICTLY Role-Gated Coach & Admin + Book CTA */}
