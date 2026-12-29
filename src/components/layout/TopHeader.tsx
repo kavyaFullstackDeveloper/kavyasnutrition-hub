@@ -1,0 +1,97 @@
+'use client';
+
+import React from 'react';
+import Link from 'next/link';
+import Image from 'next/image';
+import { usePathname } from 'next/navigation';
+import { CalendarCheck, ShieldCheck, Stethoscope } from 'lucide-react';
+
+const DESKTOP_LINKS = [
+  { href: '/', label: 'Home' },
+  { href: '/tracker', label: 'Tracker' },
+  { href: '/plans', label: 'Plans' },
+  { href: '/learn', label: 'Learn' },
+  { href: '/profile', label: 'Profile' },
+];
+
+export default function TopHeader() {
+  const pathname = usePathname();
+
+  return (
+    <header className="sticky top-0 z-40 w-full border-b border-[#1B3B2B]/10 bg-white/95 backdrop-blur-md">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+        {/* Brand Logo & Name */}
+        <Link href="/" className="flex items-center gap-3 group">
+          <div className="relative h-10 w-10 overflow-hidden rounded-full border border-[#1B3B2B]/10 bg-[#FAF8F5] shadow-sm">
+            <Image
+              src="/assets/brand/logo.png"
+              alt="Kavyasnutrition Hub Logo"
+              fill
+              sizes="40px"
+              className="object-cover"
+              priority
+            />
+          </div>
+          <div className="flex flex-col leading-tight">
+            <span className="font-editorial text-lg font-bold tracking-tight text-[#1B3B2B]">
+              Kavyasnutrition
+            </span>
+            <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#668D2D]">
+              Clinical Wellness Hub
+            </span>
+          </div>
+        </Link>
+
+        {/* Desktop Primary Navigation */}
+        <nav className="hidden md:flex items-center gap-1">
+          {DESKTOP_LINKS.map((item) => {
+            const isActive = pathname === item.href;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`rounded-full px-4 py-2 text-sm font-medium transition-colors ${
+                  isActive
+                    ? 'bg-[#1B3B2B] text-white'
+                    : 'text-[#1B3B2B]/80 hover:bg-[#FAF8F5] hover:text-[#1B3B2B]'
+                }`}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
+        </nav>
+
+        {/* Right Actions: Coach / Admin Quick Access + Book CTA */}
+        <div className="flex items-center gap-2">
+          <Link
+            href="/coach"
+            title="Nutritionist Panel"
+            className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[#1B3B2B]/15 bg-[#FAF8F5] px-3 py-1.5 text-xs font-semibold text-[#1B3B2B] transition hover:border-[#668D2D] hover:text-[#668D2D]"
+          >
+            <Stethoscope className="h-3.5 w-3.5" />
+            <span>Coach</span>
+          </Link>
+
+          <Link
+            href="/admin"
+            title="Super Admin Vault"
+            className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[#1B3B2B]/15 bg-[#FAF8F5] px-3 py-1.5 text-xs font-semibold text-[#1B3B2B] transition hover:border-[#ED8053] hover:text-[#ED8053]"
+          >
+            <ShieldCheck className="h-3.5 w-3.5" />
+            <span>Admin</span>
+          </Link>
+
+          <Link
+            href="/#consultations"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#ED8053] px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-sm transition hover:bg-[#D96A3D]"
+          >
+            <CalendarCheck className="h-4 w-4" />
+            <span>Book Call</span>
+          </Link>
+        </div>
+      </div>
+    </header>
+  );
+}
+
