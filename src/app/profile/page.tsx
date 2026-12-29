@@ -377,6 +377,23 @@ export default function ProfilePage() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
+      
+       {typeof window !== 'undefined' &&
+      localStorage.getItem('kh_subscription_tier') === 'admin' && (
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#ED8053]/30 bg-[#ED8053]/10 px-4 py-3">
+          <div className="flex items-center gap-2 text-xs font-semibold text-[#1B3B2B]">
+            <ShieldCheck className="h-4 w-4 text-[#ED8053]" />
+            <span>Super Admin Mode Active ({email || 'Admin'})</span>
+          </div>
+          <a
+            href="/admin"
+            className="rounded-full bg-[#1B3B2B] px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-[#ED8053]"
+          >
+            Open Admin Panel →
+          </a>
+        </div>
+      )}
+      
       {/* Page Hero */}
       <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>

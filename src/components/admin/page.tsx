@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Lock, ShieldCheck, ArrowLeft, CreditCard, ExternalLink } from 'lucide-react';
+import { Lock, ShieldCheck, ArrowLeft, CreditCard, ExternalLink, LogIn } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import PendingUpiVerifications from '@/components/admin/PendingUpiVerifications';
 
@@ -11,7 +11,6 @@ const SUPER_ADMIN_EMAILS = [
   'kavyasnutrition@gmail.com',
   'gvkishore5963@gmail.com',
 ];
-const SUPER_ADMIN_PHONES = ['9553591993', '6301915579'];
 
 export default function AdminDashboardPage() {
   const [checking, setChecking] = useState(true);
@@ -21,36 +20,32 @@ export default function AdminDashboardPage() {
   useEffect(() => {
     const checkAccess = async () => {
       try {
-        // 1. Check real Supabase Auth FIRST
         const supabase = createClient();
-        if (supabase) {
-          const {
-            data: { user },
-          } = await supabase.auth.getUser();
-
-          const email = (user?.email || '').toLowerCase().trim();
-          if (email && SUPER_ADMIN_EMAILS.includes(email)) {
-            setAuthorized(true);
-            setAdminEmail(email);
-            localStorage.setItem('kh_user_email', email);
-            localStorage.setItem('kh_subscription_tier', 'admin');
-            window.dispatchEvent(new Event('kh-auth-changed'));
-            return;
-          }
+        if (!supabase) {
+          setAuthorized(false);
+          return;
         }
 
-        // 2. Fallback to local session email / phone
-        const localEmail = (localStorage.getItem('kh_user_email') || '').toLowerCase().trim();
-        const localPhone = (localStorage.getItem('kh_user_phone') || '').replace(/\D/g, '');
-        const isLocalAdmin =
-          SUPER_ADMIN_EMAILS.includes(localEmail) ||
-          SUPER_ADMIN_PHONES.some((p) => localPhone.endsWith(p));
+        // Strict verification via live Supabase Auth session only
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
 
-        if (isLocalAdmin) {
+        const email = (user?.email || '').toLowerCase().trim();
+        if (email && SUPER_ADMIN_EMAILS.includes(email)) {
           setAuthorized(true);
-          setAdminEmail(localEmail || localPhone);
+          setAdminEmail(email);
+          localStorage.setItem('kh_user_email', email);
           localStorage.setItem('kh_subscription_tier', 'admin');
           window.dispatchEvent(new Event('kh-auth-changed'));
+        } else {
+          setAuthorized(false);
+          setAdminEmail(null);
+          // Clear any stale admin flag if not a verified Super Admin
+          if (localStorage.getItem('kh_subscription_tier') === 'admin') {
+            localStorage.removeItem('kh_subscription_tier');
+            window.dispatchEvent(new Event('kh-auth-changed'));
+          }
         }
       } finally {
         setChecking(false);
@@ -58,6 +53,15 @@ export default function AdminDashboardPage() {
     };
 
     checkAccess();
+
+    const supabase = createClient();
+    const sub = supabase?.auth.onAuthStateChange(() => {
+      checkAccess();
+    });
+
+    return () => {
+      sub?.data?.subscription?.unsubscribe();
+    };
   }, []);
 
   if (checking) {
@@ -80,15 +84,24 @@ export default function AdminDashboardPage() {
           </h1>
           <p className="text-xs text-[#1B3B2B]/70">
             This payment verification queue is strictly restricted to authorized Super
-            Admins. Please sign in with an approved admin account.
+            Admins. Please sign in with an approved admin Google account.
           </p>
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#1B3B2B] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#ED8053]"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Return Home</span>
-          </Link>
+          <div className="flex flex-wrap justify-center gap-2.5 pt-1">
+            <Link
+              href="/login"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#ED8053] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#D96A3D]"
+            >
+              <LogIn className="h-3.5 w-3.5" />
+              <span>Sign In</span>
+            </Link>
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#1B3B2B] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#27533D]"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>Return Home</span>
+            </Link>
+          </div>
         </div>
       </div>
     );
