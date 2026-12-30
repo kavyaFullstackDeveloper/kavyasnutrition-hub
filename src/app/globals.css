@@ -59,3 +59,16 @@ h1, h2, h3, .font-editorial {
 .pb-safe-nav {
   padding-bottom: calc(5.25rem + env(safe-area-inset-bottom, 0px));
 }
+
+/* Completely hide Google Translate top bar & shift */
+.goog-te-banner-frame,
+.goog-te-banner-frame.skiptranslate,
+.VIpgJd-ZVi9od-ORHb-OEVmcd,
+iframe.skiptranslate {
+  display: none !important;
+  visibility: hidden !important;
+}
+body {
+  top: 0px !important;
+  position: static !important;
+}

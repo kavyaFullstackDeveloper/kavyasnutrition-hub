@@ -4,6 +4,7 @@ import './globals.css';
 import TopHeader from '@/components/layout/TopHeader';
 import BottomNav from '@/components/layout/BottomNav';
 import GlobalFooter from '@/components/layout/GlobalFooter';
+import PwaRegister from '@/components/layout/PwaRegister';
 import { AuthProvider } from '@/context/AuthContext';
 import { LanguageProvider } from '@/context/LanguageContext';
 
@@ -26,6 +27,11 @@ export const metadata: Metadata = {
   description:
     'Global clinical nutrition, diabetes remission, PCOD fertility, postpartum recovery, and metabolic wellness PWA by Kavya Yadla & Dr. Kishore.',
   metadataBase: new URL('https://hub.kavyasnutrition.com'),
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'default',
+    title: 'Kavyasnutrition',
+  },
 };
 
 export const viewport: Viewport = {
@@ -48,6 +54,7 @@ export default function RootLayout({
             <main className="min-h-screen">{children}</main>
             <GlobalFooter />
             <BottomNav />
+            <PwaRegister />
           </LanguageProvider>
         </AuthProvider>
       </body>
