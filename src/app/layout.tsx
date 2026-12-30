@@ -4,6 +4,8 @@ import './globals.css';
 import TopHeader from '@/components/layout/TopHeader';
 import BottomNav from '@/components/layout/BottomNav';
 import GlobalFooter from '@/components/layout/GlobalFooter';
+import { AuthProvider } from '@/context/AuthContext';
+import { LanguageProvider } from '@/context/LanguageContext';
 
 const playfair = Playfair_Display({
   subsets: ['latin'],
@@ -39,11 +41,15 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={`${playfair.variable} ${plusJakarta.variable}`}>
-      <body className="min-h-screen bg-[#FAF8F5] text-[#1B3B2B] antialiased flex flex-col">
-        <TopHeader />
-        <main className="flex-1 pb-safe-nav md:pb-0">{children}</main>
-        <GlobalFooter />
-        <BottomNav />
+      <body className="bg-[#FAF8F5] text-[#1B3B2B] font-sans antialiased">
+        <AuthProvider>
+          <LanguageProvider>
+            <TopHeader />
+            <main className="min-h-screen">{children}</main>
+            <GlobalFooter />
+            <BottomNav />
+          </LanguageProvider>
+        </AuthProvider>
       </body>
     </html>
   );

@@ -1,16 +1,19 @@
 'use client';
+import LanguageSwitcher from '@/components/layout/LanguageSwitcher';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   CalendarCheck,
   Dumbbell,
   ShieldCheck,
   Leaf,
   LogIn,
+  LogOut,
   UserCircle2,
+  ChevronDown,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { isSuperAdmin, isNutritionist } from '@/lib/auth/roles';
@@ -25,10 +28,25 @@ const DESKTOP_LINKS = [
 
 export default function TopHeader() {
   const pathname = usePathname();
+  const router = useRouter();
+  const menuRef = useRef<HTMLDivElement>(null);
+
   const [canSeeCoach, setCanSeeCoach] = useState(false);
   const [canSeeAdmin, setCanSeeAdmin] = useState(false);
   const [userName, setUserName] = useState<string | null>(null);
+  const [userEmail, setUserEmail] = useState<string | null>(null);
   const [userAvatar, setUserAvatar] = useState<string | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -38,6 +56,7 @@ export default function TopHeader() {
       if (!supabase) {
         if (active) {
           setUserName(null);
+          setUserEmail(null);
           setUserAvatar(null);
           setCanSeeAdmin(false);
           setCanSeeCoach(false);
@@ -45,7 +64,6 @@ export default function TopHeader() {
         return;
       }
 
-      // Strictly verify via Supabase Auth session (no localStorage role spoofing)
       const {
         data: { user },
       } = await supabase.auth.getUser();
@@ -54,6 +72,7 @@ export default function TopHeader() {
 
       if (!user) {
         setUserName(null);
+        setUserEmail(null);
         setUserAvatar(null);
         setCanSeeAdmin(false);
         setCanSeeCoach(false);
@@ -69,7 +88,6 @@ export default function TopHeader() {
       const supaAvatar =
         user.user_metadata?.avatar_url || user.user_metadata?.picture || null;
 
-      // Keep display info synced for other client widgets if needed
       localStorage.setItem('kh_user_name', supaName);
       if (email) localStorage.setItem('kh_user_email', email);
       if (supaAvatar) localStorage.setItem('kh_user_avatar', supaAvatar);
@@ -88,6 +106,7 @@ export default function TopHeader() {
       const coachAllowed = adminAllowed || isNutritionist(role, email);
 
       setUserName(supaName);
+      setUserEmail(email);
       setUserAvatar(supaAvatar);
       setCanSeeAdmin(adminAllowed);
       setCanSeeCoach(coachAllowed);
@@ -109,6 +128,24 @@ export default function TopHeader() {
     };
   }, [pathname]);
 
+  const handleSignOut = async () => {
+    const supabase = createClient();
+    await supabase?.auth.signOut();
+    localStorage.removeItem('kh_user_name');
+    localStorage.removeItem('kh_user_email');
+    localStorage.removeItem('kh_user_avatar');
+    setUserName(null);
+    setUserEmail(null);
+    setUserAvatar(null);
+    setCanSeeAdmin(false);
+    setCanSeeCoach(false);
+    setMenuOpen(false);
+    window.dispatchEvent(new Event('kh-auth-changed'));
+    router.push('/');
+    router.refresh();
+  };
+
+  const firstName = userName ? userName.trim().split(' ')[0] : '';
   const isFitnessActive = pathname.startsWith('/fitness');
   const isProfileActive = pathname.startsWith('/profile');
 
@@ -171,6 +208,7 @@ export default function TopHeader() {
 
         {/* Right Actions */}
         <div className="flex items-center gap-2">
+           <LanguageSwitcher />
           {canSeeCoach && (
             <Link
               href="/coach"
@@ -192,26 +230,74 @@ export default function TopHeader() {
           )}
 
           {userName ? (
-            <Link
-              href="/profile"
-              title="Open Your Profile"
-              className={`inline-flex items-center gap-2 rounded-full border py-1 pl-1 pr-3 text-xs font-semibold transition ${
-                isProfileActive
-                  ? 'border-[#1B3B2B] bg-[#1B3B2B] text-white'
-                  : 'border-[#1B3B2B]/15 bg-[#FAF8F5] text-[#1B3B2B] hover:border-[#668D2D]'
-              }`}
-            >
-              {userAvatar ? (
-                <img
-                  src={userAvatar}
-                  alt={userName}
-                  className="h-7 w-7 rounded-full object-cover border border-[#668D2D]/40"
-                />
-              ) : (
-                <UserCircle2 className="h-7 w-7 text-[#668D2D]" />
+            <div className="relative" ref={menuRef}>
+              <button
+                type="button"
+                onClick={() => setMenuOpen((prev) => !prev)}
+                className={`inline-flex items-center gap-2 rounded-full border py-1 pl-1 pr-3 text-xs font-semibold transition ${
+                  isProfileActive || menuOpen
+                    ? 'border-[#1B3B2B] bg-[#1B3B2B] text-white'
+                    : 'border-[#1B3B2B]/15 bg-[#FAF8F5] text-[#1B3B2B] hover:border-[#668D2D]'
+                }`}
+              >
+                <span className="relative">
+                  {userAvatar ? (
+                    <img
+                      src={userAvatar}
+                      alt={userName}
+                      className="h-7 w-7 rounded-full object-cover border border-[#668D2D]/40"
+                    />
+                  ) : (
+                    <UserCircle2 className="h-7 w-7 text-[#668D2D]" />
+                  )}
+                  <span
+                    title="Signed In"
+                    className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-white bg-[#668D2D]"
+                  />
+                </span>
+                <span className="max-w-[140px] truncate">
+                  Welcome, {firstName}
+                </span>
+                <ChevronDown className="h-3.5 w-3.5 opacity-70" />
+              </button>
+
+              {menuOpen && (
+                <div className="absolute right-0 mt-2 w-52 rounded-2xl border border-[#1B3B2B]/10 bg-white p-2 shadow-lg">
+                  <div className="border-b border-[#1B3B2B]/10 px-3 py-2">
+                    <p className="text-xs font-bold text-[#1B3B2B] truncate">
+                      {userName}
+                    </p>
+                    {userEmail && (
+                      <p className="text-[11px] text-[#1B3B2B]/60 truncate">
+                        {userEmail}
+                      </p>
+                    )}
+                    <span className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-[#668D2D]">
+                      <span className="h-1.5 w-1.5 rounded-full bg-[#668D2D]" />
+                      Signed In
+                    </span>
+                  </div>
+
+                  <Link
+                    href="/profile"
+                    onClick={() => setMenuOpen(false)}
+                    className="mt-1 flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-[#1B3B2B] hover:bg-[#FAF8F5]"
+                  >
+                    <UserCircle2 className="h-4 w-4 text-[#668D2D]" />
+                    <span>My Profile</span>
+                  </Link>
+
+                  <button
+                    type="button"
+                    onClick={handleSignOut}
+                    className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50"
+                  >
+                    <LogOut className="h-4 w-4" />
+                    <span>Sign Out</span>
+                  </button>
+                </div>
               )}
-              <span className="max-w-[120px] truncate">{userName.split(' ')[0]}</span>
-            </Link>
+            </div>
           ) : (
             <Link
               href="/login"
