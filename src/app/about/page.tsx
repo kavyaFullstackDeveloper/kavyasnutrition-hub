@@ -3,6 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import {
+  Stethoscope,
   Leaf,
   Hospital,
   Users,
@@ -95,7 +96,7 @@ export default function AboutPage() {
           {/* SurgiConnect */}
           <div className="wellness-card p-6 space-y-4 border-[#ED8053]/30">
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#ED8053]/15 text-[#ED8053]">
-              <Leaf className="h-6 w-6" />
+              <Stethoscope className="h-6 w-6" />
             </div>
             <h3 className="font-editorial text-xl font-bold text-[#1B3B2B]">
               SurgiConnect
