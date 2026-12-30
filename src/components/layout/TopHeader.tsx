@@ -8,14 +8,13 @@ import {
   CalendarCheck,
   Dumbbell,
   ShieldCheck,
-  Stethoscope,
+  Leaf,
   LogIn,
   UserCircle2,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { isSuperAdmin, isNutritionist } from '@/lib/auth/roles';
 
-// Removed duplicate "Profile" link from here — the right-side User pill opens /profile!
 const DESKTOP_LINKS = [
   { href: '/', label: 'Home' },
   { href: '/tracker', label: 'Tracker' },
@@ -23,13 +22,6 @@ const DESKTOP_LINKS = [
   { href: '/learn', label: 'Learn' },
   { href: '/about', label: 'About' },
 ];
-
-const DEFAULT_ADMIN_EMAILS = [
-  'kavya.why@gmail.com',
-  'kavyasnutrition@gmail.com',
-  'gvkishore5963@gmail.com',
-];
-const DEFAULT_ADMIN_PHONES = ['9553591993', '6301915579'];
 
 export default function TopHeader() {
   const pathname = usePathname();
@@ -40,80 +32,65 @@ export default function TopHeader() {
 
   useEffect(() => {
     let active = true;
+    const supabase = createClient();
 
     async function loadRole() {
-      const supabase = createClient();
-
-      // 1. Check real Supabase Auth FIRST (true Google Gmail + Name + Avatar)
-      if (supabase) {
-        const {
-          data: { user },
-        } = await supabase.auth.getUser();
-
-        if (user) {
-          const email = (user.email || '').toLowerCase().trim();
-          const supaName =
-            user.user_metadata?.full_name ||
-            user.user_metadata?.name ||
-            email.split('@')[0] ||
-            'Account';
-          const supaAvatar =
-            user.user_metadata?.avatar_url || user.user_metadata?.picture || null;
-
-          // Keep localStorage synced with real Google account
-          localStorage.setItem('kh_user_name', supaName);
-          if (email) localStorage.setItem('kh_user_email', email);
-          if (supaAvatar) localStorage.setItem('kh_user_avatar', supaAvatar);
-
-          const { data: profile } = await supabase
-            .from('profiles')
-            .select('role')
-            .eq('id', user.id)
-            .maybeSingle();
-
-          const role = profile?.role ?? null;
-          const localPhone = (localStorage.getItem('kh_user_phone') || '').replace(/\D/g, '');
-          const isMaster =
-            DEFAULT_ADMIN_EMAILS.includes(email) ||
-            DEFAULT_ADMIN_PHONES.some((p) => localPhone.endsWith(p));
-
-          if (isMaster) {
-            localStorage.setItem('kh_subscription_tier', 'admin');
-          }
-
-          if (active) {
-            setUserName(supaName);
-            setUserAvatar(supaAvatar);
-            setCanSeeAdmin(isMaster || isSuperAdmin(email, role));
-            setCanSeeCoach(isMaster || isNutritionist(role, email));
-          }
-          return;
-        }
-      }
-
-      // 2. Fallback to local session ONLY if Supabase user isn't available
-      const localName = localStorage.getItem('kh_user_name');
-      const localAvatar = localStorage.getItem('kh_user_avatar');
-      const localEmail = (localStorage.getItem('kh_user_email') || '').toLowerCase().trim();
-      const localPhone = (localStorage.getItem('kh_user_phone') || '').replace(/\D/g, '');
-      const localTier = localStorage.getItem('kh_subscription_tier');
-
-      const isLocalAdmin =
-        localTier === 'admin' ||
-        DEFAULT_ADMIN_EMAILS.includes(localEmail) ||
-        DEFAULT_ADMIN_PHONES.some((p) => localPhone.endsWith(p));
-
-      if (active) {
-        if (localEmail || localPhone || (localName && localName !== 'Member')) {
-          setUserName(localName && localName !== 'Member' ? localName : localEmail.split('@')[0] || 'Account');
-          setUserAvatar(localAvatar);
-        } else {
+      if (!supabase) {
+        if (active) {
           setUserName(null);
           setUserAvatar(null);
+          setCanSeeAdmin(false);
+          setCanSeeCoach(false);
         }
-        setCanSeeAdmin(isLocalAdmin);
-        setCanSeeCoach(isLocalAdmin);
+        return;
       }
+
+      // Strictly verify via Supabase Auth session (no localStorage role spoofing)
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+
+      if (!active) return;
+
+      if (!user) {
+        setUserName(null);
+        setUserAvatar(null);
+        setCanSeeAdmin(false);
+        setCanSeeCoach(false);
+        return;
+      }
+
+      const email = (user.email || '').toLowerCase().trim();
+      const supaName =
+        user.user_metadata?.full_name ||
+        user.user_metadata?.name ||
+        email.split('@')[0] ||
+        'Account';
+      const supaAvatar =
+        user.user_metadata?.avatar_url || user.user_metadata?.picture || null;
+
+      // Keep display info synced for other client widgets if needed
+      localStorage.setItem('kh_user_name', supaName);
+      if (email) localStorage.setItem('kh_user_email', email);
+      if (supaAvatar) localStorage.setItem('kh_user_avatar', supaAvatar);
+
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('role, is_super_admin')
+        .eq('id', user.id)
+        .maybeSingle();
+
+      if (!active) return;
+
+      const role = profile?.role ?? null;
+      const adminAllowed =
+        isSuperAdmin(email, role) || profile?.is_super_admin === true;
+      const coachAllowed = adminAllowed || isNutritionist(role, email);
+
+      setUserName(supaName);
+      setUserAvatar(supaAvatar);
+      setCanSeeAdmin(adminAllowed);
+      setCanSeeCoach(coachAllowed);
     }
 
     loadRole();
@@ -121,7 +98,6 @@ export default function TopHeader() {
     const onAuthChange = () => loadRole();
     window.addEventListener('kh-auth-changed', onAuthChange);
 
-    const supabase = createClient();
     const sub = supabase?.auth.onAuthStateChange(() => {
       loadRole();
     });
@@ -161,7 +137,7 @@ export default function TopHeader() {
           </div>
         </Link>
 
-        {/* Desktop Primary Navigation (No duplicate Profile link) */}
+        {/* Desktop Primary Navigation */}
         <nav className="hidden md:flex items-center gap-1">
           {DESKTOP_LINKS.map((item) => {
             const isActive = pathname === item.href;
@@ -193,14 +169,14 @@ export default function TopHeader() {
           </Link>
         </nav>
 
-        {/* Right Actions: Coach / Admin / Single Account Pill (opens /profile) / Sign In */}
+        {/* Right Actions */}
         <div className="flex items-center gap-2">
           {canSeeCoach && (
             <Link
               href="/coach"
               className="hidden lg:inline-flex items-center gap-1.5 rounded-full border border-[#1B3B2B]/15 bg-[#FAF8F5] px-3 py-1.5 text-xs font-semibold text-[#1B3B2B] transition hover:border-[#668D2D] hover:text-[#668D2D]"
             >
-              <Stethoscope className="h-3.5 w-3.5" />
+              <Leaf className="h-3.5 w-3.5 text-[#668D2D]" />
               <span>Coach</span>
             </Link>
           )}
