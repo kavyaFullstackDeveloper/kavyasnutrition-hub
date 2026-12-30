@@ -3,7 +3,7 @@
 
 import React, { useMemo, useState } from 'react';
 import {
-  Stethoscope,
+  Leaf,
   Users,
   Bell,
   AlertTriangle,
@@ -187,7 +187,7 @@ export default function CoachPanelPage() {
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-[#1B3B2B]/10 px-3 py-1 text-xs font-semibold text-[#1B3B2B]">
-            <Stethoscope className="h-3.5 w-3.5 text-[#668D2D]" />
+            <Leaf className="h-3.5 w-3.5 text-[#668D2D]" />
             Multi-Team Clinical Workspace
           </span>
           <h1 className="mt-2 font-editorial text-3xl font-bold text-[#1B3B2B] sm:text-4xl">
