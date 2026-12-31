@@ -1,738 +1,671 @@
-'use client';
+"use client";
 
-import React, { useMemo, useRef, useState, Suspense } from 'react';
-import Link from 'next/link';
-import Image from 'next/image';
-import { useSearchParams } from 'next/navigation';
+import React, { Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import Link from "next/link";
+import { createClient } from "@/lib/supabase/client";
 import {
-  CheckCircle2,
-  Copy,
-  Check,
-  Smartphone,
-  Upload,
-  Globe,
-  ShieldCheck,
-  ArrowLeft,
-  MessageCircle,
-  Tag,
-  AlertCircle,
-  Loader2,
-  CalendarPlus,
-  FlaskConical,
-} from 'lucide-react';
-import { createClient } from '@/lib/supabase/client';
-import {
-  calculateReferralCommission,
-  buildGoogleCalendarUrl,
-} from '@/lib/referralEngine';
+  fetchUsdRates,
+  formatMoney,
+  Offer,
+  Plan,
+} from "@/lib/pricing";
 
-type Currency = 'INR' | 'USD' | 'EUR' | 'GBP';
+const TALLY_FORM_URL = "https://tally.so/r/4a8qVr";
+const WHATSAPP_NUMBER = "919553591993";
 
-interface CheckoutPackage {
-  id: string;
-  title: string;
-  durationWeeks: number;
-  prices: Record<Currency, number>;
-  planType: 'consultation' | 'app_subscription' | 'clinical_package';
-}
-
-const CHECKOUT_PACKAGES: CheckoutPackage[] = [
-  {
-    id: 'clinical-consultation-999',
-    title: 'Initial Clinical Consultation (₹999 + Report Analysis)',
-    durationWeeks: 1,
-    prices: { INR: 999, USD: 25, EUR: 22, GBP: 19 },
-    planType: 'consultation',
-  },
-  {
-    id: 'app-subscription',
-    title: 'App-Only Subscription (Monthly)',
-    durationWeeks: 4,
-    prices: { INR: 499, USD: 7, EUR: 6, GBP: 5 },
-    planType: 'app_subscription',
-  },
-  {
-    id: 'weight-loss',
-    title: 'Weight Loss',
-    durationWeeks: 12,
-    prices: { INR: 12999, USD: 179, EUR: 165, GBP: 145 },
-    planType: 'clinical_package',
-  },
-  {
-    id: 'healthy-weight-gain',
-    title: 'Healthy Weight Gain',
-    durationWeeks: 12,
-    prices: { INR: 11999, USD: 165, EUR: 155, GBP: 135 },
-    planType: 'clinical_package',
-  },
-  {
-    id: 'diabetes-remission',
-    title: 'Diabetes & Metabolic Remission',
-    durationWeeks: 12,
-    prices: { INR: 14999, USD: 199, EUR: 185, GBP: 159 },
-    planType: 'clinical_package',
-  },
-  {
-    id: 'diabetes-comorbidities',
-    title: 'Diabetes + Comorbidities',
-    durationWeeks: 16,
-    prices: { INR: 18999, USD: 249, EUR: 229, GBP: 199 },
-    planType: 'clinical_package',
-  },
-  {
-    id: 'pcod-infertility',
-    title: 'PCOD & Infertility Reset',
-    durationWeeks: 12,
-    prices: { INR: 13999, USD: 189, EUR: 175, GBP: 149 },
-    planType: 'clinical_package',
-  },
-  {
-    id: 'super-gut',
-    title: 'Super Gut Health',
-    durationWeeks: 8,
-    prices: { INR: 9999, USD: 139, EUR: 129, GBP: 109 },
-    planType: 'clinical_package',
-  },
-  {
-    id: 'postpartum-lactation',
-    title: 'Postpartum & Lactating Mothers',
-    durationWeeks: 10,
-    prices: { INR: 12499, USD: 169, EUR: 159, GBP: 135 },
-    planType: 'clinical_package',
-  },
-  {
-    id: 'healthy-lifestyle',
-    title: 'Healthy Lifestyle Maintenance',
-    durationWeeks: 12,
-    prices: { INR: 10999, USD: 149, EUR: 139, GBP: 119 },
-    planType: 'clinical_package',
-  },
-  {
-    id: 'body-reshaping',
-    title: 'Body Reshaping',
-    durationWeeks: 12,
-    prices: { INR: 14499, USD: 195, EUR: 179, GBP: 155 },
-    planType: 'clinical_package',
-  },
-];
-
-const BASIC_BLOOD_TESTS = [
-  '1) Lipid Profile Test',
-  '2) HbA1c',
-  '3) Hemoglobin',
-  '4) Thyroid',
-  '5) Creatinine',
-  '6) Vit D',
-  '7) Vit B12',
-];
-
-const CURRENCY_SYMBOLS: Record<Currency, string> = {
-  INR: '₹',
-  USD: '$',
-  EUR: '€',
-  GBP: '£',
+const INDIA_PAYMENT_DETAILS = {
+  upiId: "kavya.why@oksbi",
+  accountName: "YADLA KAVYA",
+  accountNumber: "33272676799",
+  ifsc: "SBIN0002697",
+  bankName: "State Bank of India (Bhattiprolu)",
 };
 
-const UPI_ID = 'kavya.why@oksbi';
-const WHATSAPP_NUMBER = '919553591993';
+const GLOBAL_PAYMENT_DETAILS = {
+  paypal: "paypal.me/kavyasnutrition",
+  wise: "wise.com/pay/kavyasnutrition",
+  note: "Include your full name & plan in the transfer reference.",
+};
+
+const FALLBACK_INR_PRICES: Record<string, number> = {
+  consultation: 999,
+  "basic-lifestyle": 6000,
+  "weight-gain": 7000,
+  "diabetes-pcod": 8000,
+  "postpartum-care": 8000,
+  "gut-health": 10000,
+  "clinical-serious": 12000,
+  "premium-4-2": 12000,
+  "couple-pack": 11000,
+  "family-3-pack": 15000,
+  "family-4-pack": 20000,
+  "golden-ultra": 25000,
+};
+
+const VIRTUAL_CONSULT_PLAN = {
+  id: "consultation",
+  slug: "consultation",
+  name: "1-on-1 Clinical Consultation",
+  category: "individual",
+  base_price: 999,
+  paid_months: 0,
+  free_maintenance_months: 0,
+  price_inr: 999,
+  price_usd: 25,
+  duration_months: 0,
+  description: "30-min deep dive. 100% adjusted in any 4+2 Month Package.",
+  is_active: true,
+} as unknown as Plan;
 
 function CheckoutContent() {
   const searchParams = useSearchParams();
-  const initialPkgId = searchParams.get('package') || 'clinical-consultation-999';
-  const initialCurrency = (searchParams.get('currency') as Currency) || 'INR';
-  const initialDate = searchParams.get('date') || '2026-12-30';
-  const initialSlot = searchParams.get('slot') || '10:00 AM IST';
+  const planSlug = searchParams.get("plan") || "basic-lifestyle";
+  const initialCurrency = (searchParams.get("currency") || "INR").toUpperCase();
+  const initialRef = searchParams.get("ref") || "";
+  const initialCoupon = (searchParams.get("coupon") || "").toUpperCase();
 
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const reportInputRef = useRef<HTMLInputElement | null>(null);
+  const [currency, setCurrency] = useState(initialCurrency);
+  const [rates, setRates] = useState<Record<string, number>>({});
+  const [plan, setPlan] = useState<Plan | null>(null);
+  const [loadingPlan, setLoadingPlan] = useState(true);
 
-  const [selectedPkgId, setSelectedPkgId] = useState<string>(
-    CHECKOUT_PACKAGES.some((p) => p.id === initialPkgId)
-      ? initialPkgId
-      : 'clinical-consultation-999'
+  const [couponInput, setCouponInput] = useState(initialCoupon);
+  const [appliedOffer, setAppliedOffer] = useState<Offer | null>(null);
+  const [couponMsg, setCouponMsg] = useState("");
+  const [couponError, setCouponError] = useState(false);
+
+  // Customer & Proof fields
+  const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
+  const [whatsapp, setWhatsapp] = useState("");
+  const [referralCode, setReferralCode] = useState(initialRef);
+  const [paymentMethod, setPaymentMethod] = useState(
+    initialCurrency === "INR" ? "upi" : "wise"
   );
-  const [currency, setCurrency] = useState<Currency>(
-    ['INR', 'USD', 'EUR', 'GBP'].includes(initialCurrency) ? initialCurrency : 'INR'
-  );
+  const [utrRef, setUtrRef] = useState("");
+  const [proofFile, setProofFile] = useState<File | null>(null);
+  const [disclaimerAccepted, setDisclaimerAccepted] = useState(false);
 
-  // Client & Referral fields
-  const [clientName, setClientName] = useState('');
-  const [clientPhone, setClientPhone] = useState('');
-  const [clientEmail, setClientEmail] = useState('');
-  const [referralCode, setReferralCode] = useState('');
-  const [bloodReportFiles, setBloodReportFiles] = useState<File[]>([]);
-
-  // UPI Verification fields
-  const [utrNumber, setUtrNumber] = useState('');
-  const [screenshotFile, setScreenshotFile] = useState<File | null>(null);
-  const [screenshotPreview, setScreenshotPreview] = useState<string | null>(null);
-  const [copiedUpi, setCopiedUpi] = useState(false);
-
-  // Submission states
   const [submitting, setSubmitting] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [successInfo, setSuccessInfo] = useState<{
-    message: string;
-    calendarUrl: string;
-    whatsappUrl: string;
-  } | null>(null);
+  const [submitError, setSubmitError] = useState("");
+  const [orderSuccessId, setOrderSuccessId] = useState<string | null>(null);
 
-  const selectedPackage = useMemo(
-    () => CHECKOUT_PACKAGES.find((p) => p.id === selectedPkgId) || CHECKOUT_PACKAGES[0],
-    [selectedPkgId]
-  );
+  const isIndia = currency === "INR";
 
-  const amount = selectedPackage.prices[currency];
-  const symbol = CURRENCY_SYMBOLS[currency];
+  useEffect(() => {
+    fetchUsdRates().then(setRates).catch(() => {});
+  }, []);
 
-  const commissionPreview = useMemo(
-    () => calculateReferralCommission(amount, referralCode),
-    [amount, referralCode]
-  );
+  // Load plan (or virtual consultation)
+  useEffect(() => {
+    const loadPlan = async () => {
+      setLoadingPlan(true);
+      if (planSlug === "consultation") {
+        setPlan(VIRTUAL_CONSULT_PLAN);
+        setLoadingPlan(false);
+        return;
+      }
 
-  const upiDeepLink = useMemo(() => {
-    const base = `upi://pay?pa=${UPI_ID}&pn=Kavyas%20Nutrition&cu=INR`;
-    return currency === 'INR' ? `${base}&am=${amount}` : base;
-  }, [amount, currency]);
+      const supabase = createClient();
+      if (!supabase) {
+        setLoadingPlan(false);
+        return;
+      }
 
-  const handleCopyUpi = async () => {
-    try {
-      await navigator.clipboard.writeText(UPI_ID);
-      setCopiedUpi(true);
-      setTimeout(() => setCopiedUpi(false), 2500);
-    } catch {
-      setErrorMsg('Please copy manually: kavya.why@oksbi');
+      const { data } = await supabase
+        .from("plans")
+        .select("*")
+        .eq("slug", planSlug)
+        .eq("is_active", true)
+        .maybeSingle();
+
+      setPlan((data as Plan) || null);
+      setLoadingPlan(false);
+    };
+
+    loadPlan();
+  }, [planSlug]);
+
+  // Auto-apply coupon from URL if provided
+  useEffect(() => {
+    if (initialCoupon) {
+      verifyCoupon(initialCoupon);
     }
-  };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialCoupon]);
 
-  const handleScreenshotChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setScreenshotFile(file);
-    setScreenshotPreview(URL.createObjectURL(file));
-  };
+  const verifyCoupon = async (codeToVerify?: string) => {
+    const code = (codeToVerify ?? couponInput).trim().toUpperCase();
+    if (!code) return;
+    setCouponError(false);
+    setCouponMsg("Checking...");
 
-  const handleReportsChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files ? Array.from(e.target.files) : [];
-    setBloodReportFiles(files);
-  };
-
-  const buildPostPaymentLinks = (utrOrMode: string) => {
-    const details = `Kavyasnutrition ${selectedPackage.title} | Client: ${clientName} (${clientPhone}) | Ref: ${referralCode || 'Direct'} | Payment Ref: ${utrOrMode}`;
-    const calendarUrl = buildGoogleCalendarUrl({
-      title: `Kavyasnutrition: ${selectedPackage.title}`,
-      dateYmd: initialDate,
-      timeSlot: initialSlot,
-      details,
-    });
-    const whatsappText = encodeURIComponent(
-      `Hi Kavyasnutrition! I have submitted payment for:\n` +
-        `• Service: ${selectedPackage.title}\n` +
-        `• Amount: ${symbol}${amount} ${currency}\n` +
-        `• Name: ${clientName}\n` +
-        `• Phone: ${clientPhone}\n` +
-        `• Slot: ${initialDate} at ${initialSlot}\n` +
-        `• Ref ID: ${referralCode.trim().toUpperCase() || 'Direct'}\n` +
-        `• Payment Ref / UTR: ${utrOrMode}\n` +
-        `• Blood Reports Attached: ${bloodReportFiles.length}`
-    );
-    const whatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${whatsappText}`;
-    return { calendarUrl, whatsappUrl };
-  };
-
-  const handleUpiSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrorMsg(null);
-    setSuccessInfo(null);
-
-    const cleanedUtr = utrNumber.replace(/\s+/g, '');
-    if (!/^\d{12}$/.test(cleanedUtr)) {
-      setErrorMsg('Please enter a valid 12-digit UPI UTR / Reference Number.');
+    const supabase = createClient();
+    if (!supabase) {
+      setCouponError(true);
+      setCouponMsg("Unable to connect right now.");
       return;
     }
 
-    setSubmitting(true);
-    try {
-      let screenshotUrl: string | null = null;
-      const supabase = createClient();
+    const { data, error } = await supabase
+      .from("offers")
+      .select("*")
+      .eq("code", code)
+      .eq("is_active", true)
+      .maybeSingle();
 
-      if (supabase) {
-        const {
-          data: { user },
-        } = await supabase.auth.getUser();
-
-        if (screenshotFile) {
-          const safeName = screenshotFile.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-          const storagePath = `upi-proofs/${Date.now()}-${safeName}`;
-          const { error: uploadErr } = await supabase.storage
-            .from('payment-proofs')
-            .upload(storagePath, screenshotFile);
-
-          if (!uploadErr) {
-            const { data: pub } = supabase.storage
-              .from('payment-proofs')
-              .getPublicUrl(storagePath);
-            screenshotUrl = pub.publicUrl;
-          }
-        }
-
-        await supabase.from('orders').insert({
-          client_id: user?.id || null,
-          client_name: clientName.trim(),
-          client_phone: clientPhone.trim(),
-          client_email: clientEmail.trim() || null,
-          package_id: selectedPackage.id,
-          package_title: selectedPackage.title,
-          plan_type: selectedPackage.planType,
-          duration_weeks: selectedPackage.durationWeeks,
-          amount,
-          currency: 'INR',
-          referral_code: referralCode.trim().toUpperCase() || null,
-          referral_role: commissionPreview.role,
-          commission_rate: commissionPreview.rate,
-          commission_amount: commissionPreview.amount,
-          payment_method: 'direct_upi',
-          upi_id: UPI_ID,
-          utr_number: cleanedUtr,
-          screenshot_url: screenshotUrl,
-          status: 'pending_verification',
-        });
-      }
-
-      // Local mirror for immediate Admin Queue review
-      const existingRaw = localStorage.getItem('kh_pending_upi_orders');
-      const existing = existingRaw ? JSON.parse(existingRaw) : [];
-      existing.unshift({
-        id: `ord-${Date.now()}`,
-        client_name: clientName.trim(),
-        client_phone: clientPhone.trim(),
-        client_email: clientEmail.trim(),
-        package_id: selectedPackage.id,
-        package_title: selectedPackage.title,
-        plan_type: selectedPackage.planType,
-        amount,
-        currency: 'INR',
-        referral_code: referralCode.trim().toUpperCase() || null,
-        utr_number: cleanedUtr,
-        screenshot_url: screenshotPreview,
-        status: 'pending_verification',
-        created_at: new Date().toISOString(),
-      });
-      localStorage.setItem('kh_pending_upi_orders', JSON.stringify(existing));
-
-      const links = buildPostPaymentLinks(cleanedUtr);
-      setSuccessInfo({
-        message: `Payment submitted! UTR ${cleanedUtr} is pending verification.`,
-        ...links,
-      });
-      setUtrNumber('');
-      setScreenshotFile(null);
-      setScreenshotPreview(null);
-      if (fileInputRef.current) fileInputRef.current.value = '';
-    } finally {
-      setSubmitting(false);
+    if (error || !data) {
+      setAppliedOffer(null);
+      setCouponError(true);
+      setCouponMsg("Invalid or expired coupon.");
+      return;
     }
+
+    setAppliedOffer(data as Offer);
+    setCouponError(false);
+    setCouponMsg(`Applied ${data.code}!`);
+    setCouponInput("");
   };
 
-  const handleGlobalRequest = async (e: React.FormEvent) => {
+  const handleRemoveCoupon = () => {
+    setAppliedOffer(null);
+    setCouponInput("");
+    setCouponMsg("");
+    setCouponError(false);
+  };
+
+  // Resolve real INR & Global prices even if DB column name differs
+  const p = plan as unknown as Record<string, number | undefined> | null;
+  const dbInr = Number(
+    p?.price_inr ?? p?.base_price_inr ?? p?.inr_price ?? p?.amount_inr ?? 0
+  );
+  const resolvedInr = dbInr > 0 ? dbInr : FALLBACK_INR_PRICES[planSlug] ?? 0;
+
+  const dbUsd = Number(p?.price_usd ?? p?.base_price_usd ?? 0);
+  const resolvedUsd =
+    planSlug === "consultation"
+      ? 25
+      : dbUsd > 0
+      ? dbUsd
+      : Math.round(resolvedInr / 83);
+
+  const usdRate = Number(rates[currency] ?? 1);
+  const baseAmount = plan
+    ? isIndia
+      ? resolvedInr
+      : currency === "USD"
+      ? resolvedUsd
+      : Math.round(resolvedUsd * usdRate)
+    : 0;
+
+  const finalAmount = (() => {
+    if (!appliedOffer || !plan) return Math.round(baseAmount);
+
+    const discountType = String(
+      (appliedOffer as unknown as { discount_type?: string }).discount_type ?? ""
+    ).toLowerCase();
+    const discountValue = Number(
+      (appliedOffer as unknown as { discount_value?: number }).discount_value ?? 0
+    );
+
+    if (discountType === "percent" || discountType === "percentage") {
+      return Math.max(
+        0,
+        Math.round(baseAmount - (baseAmount * discountValue) / 100)
+      );
+    }
+
+    return Math.max(0, Math.round(baseAmount - discountValue));
+  })();
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setErrorMsg(null);
-    setSubmitting(true);
+    setSubmitError("");
 
-    try {
-      const links = buildPostPaymentLinks('Global Link Requested');
-      window.open(links.whatsappUrl, '_blank', 'noopener,noreferrer');
-      setSuccessInfo({
-        message:
-          'Your Global / NRI payment request has been opened in WhatsApp for instant link settlement.',
-        ...links,
-      });
-    } finally {
-      setSubmitting(false);
+    if (!plan) return setSubmitError("Selected plan not found.");
+    if (!disclaimerAccepted) {
+      return setSubmitError(
+        "Please accept the supplements & medical disclaimer to continue."
+      );
     }
+    if (!utrRef.trim()) {
+      return setSubmitError(
+        "Please enter your UTR / Transaction Reference Number."
+      );
+    }
+
+    setSubmitting(true);
+    const supabase = createClient();
+    if (!supabase) {
+      setSubmitError("Connection error. Please try again.");
+      setSubmitting(false);
+      return;
+    }
+
+    let proofPath: string | null = null;
+
+    if (proofFile) {
+      const ext = proofFile.name.split(".").pop() || "jpg";
+      const fileName = `${Date.now()}-${Math.random()
+        .toString(36)
+        .slice(2, 8)}.${ext}`;
+      const { error: uploadErr } = await supabase.storage
+        .from("payment-proofs")
+        .upload(fileName, proofFile, { upsert: false });
+
+      if (uploadErr) {
+        setSubmitError(`Proof upload failed: ${uploadErr.message}`);
+        setSubmitting(false);
+        return;
+      }
+      proofPath = fileName;
+    }
+
+    const { data: order, error: insertErr } = await supabase
+      .from("payment_orders")
+      .insert({
+        plan_slug: plan.slug,
+        plan_name: plan.name,
+        customer_name: fullName.trim(),
+        customer_email: email.trim(),
+        whatsapp_number: whatsapp.trim(),
+        currency,
+        base_amount: baseAmount,
+        final_amount: finalAmount,
+        coupon_code: appliedOffer?.code || null,
+        referral_code: referralCode.trim().toUpperCase() || null,
+        payment_method: paymentMethod,
+        utr_reference: utrRef.trim(),
+        proof_storage_path: proofPath,
+        status: "pending_verification",
+      })
+      .select("id")
+      .single();
+
+    if (insertErr) {
+      setSubmitError(insertErr.message);
+      setSubmitting(false);
+      return;
+    }
+
+    setOrderSuccessId(order.id);
+    setAppliedOffer(null);
+    setCouponInput("");
+    setSubmitting(false);
   };
+
+  if (loadingPlan) {
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-16 text-center text-[#1B3B2B]">
+        Loading checkout details...
+      </div>
+    );
+  }
+
+  if (orderSuccessId) {
+    const waText = encodeURIComponent(
+      `Hi Kavya! I just submitted my payment proof for *${plan?.name}* (${formatMoney(
+        finalAmount,
+        currency
+      )}).\nOrder ID: ${orderSuccessId}\nUTR/Ref: ${utrRef}\nName: ${fullName}`
+    );
+
+    return (
+      <div className="mx-auto max-w-xl px-4 py-16">
+        <div className="rounded-3xl border border-[#668D2D]/30 bg-white p-8 text-center shadow-sm">
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-[#668D2D]/15 text-2xl">
+            ✓
+          </div>
+          <h1 className="text-2xl font-bold text-[#1B3B2B]">
+            Payment Submitted for Verification
+          </h1>
+          <p className="mt-2 text-sm text-[#1B3B2B]/75">
+            Thank you, <strong>{fullName}</strong>! Our clinical team will
+            verify your transfer and activate your access shortly.
+          </p>
+          <p className="mt-3 rounded-xl bg-[#FAF8F5] px-4 py-2 font-mono text-xs text-[#1B3B2B]/80">
+            Order ID: {orderSuccessId}
+          </p>
+          <div className="mt-6 flex flex-col gap-3">
+            <a
+              href={`https://wa.me/${WHATSAPP_NUMBER}?text=${waText}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="rounded-xl bg-[#1B3B2B] px-5 py-3 text-sm font-semibold text-white hover:bg-[#1B3B2B]/90"
+            >
+              Notify Us on WhatsApp for Faster Activation
+            </a>
+            <a
+              href={TALLY_FORM_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="rounded-xl border border-[#ED8053] bg-[#ED8053]/10 px-5 py-3 text-sm font-semibold text-[#1B3B2B] hover:bg-[#ED8053]/20"
+            >
+              Complete Your Health Intake Form (Tally) →
+            </a>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!plan) {
+    return (
+      <div className="mx-auto max-w-xl px-4 py-16 text-center">
+        <h1 className="text-xl font-bold text-[#1B3B2B]">Plan not found</h1>
+        <Link
+          href="/plans"
+          className="mt-4 inline-block rounded-xl bg-[#1B3B2B] px-5 py-2.5 text-sm font-semibold text-white"
+        >
+          View All Plans
+        </Link>
+      </div>
+    );
+  }
 
   return (
-    <div className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-5xl px-4 py-10">
       <Link
         href="/plans"
-        className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1B3B2B]/70 transition hover:text-[#ED8053]"
+        className="text-sm font-medium text-[#1B3B2B]/70 hover:text-[#1B3B2B]"
       >
-        <ArrowLeft className="h-3.5 w-3.5" />
-        <span>Back to Clinical Packages</span>
+        ← Back to Plans
       </Link>
 
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-        {/* LEFT COLUMN */}
+      <div className="mt-4 grid gap-8 lg:grid-cols-12">
+        {/* Left: Summary & Payment Instructions */}
         <div className="space-y-6 lg:col-span-5">
-          <div className="rounded-[2rem] bg-[#1B3B2B] p-6 text-white shadow-xl space-y-5">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold text-[#ED8053]">
-              <ShieldCheck className="h-3.5 w-3.5" />
-              Secure Clinical Checkout
-            </span>
-
-            <div>
-              <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-white/60">
-                Selected Service / Package
-              </label>
+          <div className="rounded-3xl border border-[#1B3B2B]/15 bg-white p-6 shadow-sm">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-[#668D2D]">
+                  Order Summary
+                </p>
+                <h1 className="mt-1 text-xl font-bold text-[#1B3B2B]">
+                  {plan.name}
+                </h1>
+              </div>
               <select
-                value={selectedPkgId}
-                onChange={(e) => setSelectedPkgId(e.target.value)}
-                className="w-full rounded-xl border border-white/20 bg-white/10 px-3.5 py-2.5 text-sm font-semibold text-white outline-none focus:border-[#ED8053]"
+                value={currency}
+                onChange={(e) => {
+                  setCurrency(e.target.value);
+                  setPaymentMethod(e.target.value === "INR" ? "upi" : "wise");
+                }}
+                className="rounded-lg border border-[#1B3B2B]/20 bg-[#FAF8F5] px-2.5 py-1 text-xs font-semibold text-[#1B3B2B]"
               >
-                {CHECKOUT_PACKAGES.map((pkg) => (
-                  <option key={pkg.id} value={pkg.id} className="text-[#1B3B2B]">
-                    {pkg.title}
-                  </option>
-                ))}
+                <option value="INR">INR (₹)</option>
+                <option value="USD">USD ($)</option>
+                <option value="GBP">GBP (£)</option>
+                <option value="EUR">EUR (€)</option>
+                <option value="AED">AED</option>
+                <option value="CAD">CAD</option>
+                <option value="AUD">AUD</option>
               </select>
             </div>
 
-            <div>
-              <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-white/60">
-                Select Currency
-              </p>
-              <div className="grid grid-cols-4 gap-1.5 rounded-xl bg-white/10 p-1">
-                {(['INR', 'USD', 'EUR', 'GBP'] as Currency[]).map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    onClick={() => setCurrency(c)}
-                    className={`rounded-lg py-1.5 text-xs font-semibold transition ${
-                      currency === c
-                        ? 'bg-[#ED8053] text-white'
-                        : 'text-white/75 hover:text-white'
-                    }`}
-                  >
-                    {CURRENCY_SYMBOLS[c]} {c}
-                  </button>
-                ))}
-              </div>
+            {/* Coupon */}
+            <div className="mt-4 flex gap-2">
+              <input
+                type="text"
+                value={couponInput}
+                onChange={(e) => {
+                  setCouponInput(e.target.value.toUpperCase());
+                  if (couponError) {
+                    setCouponError(false);
+                    setCouponMsg("");
+                  }
+                }}
+                placeholder="Coupon code (optional)"
+                className="w-full rounded-xl border border-[#1B3B2B]/20 bg-[#FAF8F5] px-3 py-2 text-sm text-[#1B3B2B]"
+              />
+              <button
+                type="button"
+                onClick={() => verifyCoupon()}
+                className="shrink-0 rounded-xl border border-[#1B3B2B] px-3.5 py-2 text-xs font-semibold text-[#1B3B2B] hover:bg-[#1B3B2B] hover:text-white"
+              >
+                Apply
+              </button>
             </div>
 
-            <div className="border-t border-white/15 pt-4 space-y-2">
-              <div className="flex items-baseline justify-between pt-1">
-                <span className="text-sm font-semibold text-white/80">Total Payable</span>
-                <span className="font-editorial text-3xl font-bold text-white">
-                  {symbol}
-                  {amount.toLocaleString('en-IN')}
+            {couponMsg && (
+              <div className="mt-1.5 flex items-center justify-between text-xs font-medium">
+                <span className={couponError ? "text-red-600" : "text-[#668D2D]"}>
+                  {couponMsg}
                 </span>
+                {appliedOffer && (
+                  <button
+                    type="button"
+                    onClick={handleRemoveCoupon}
+                    className="text-[#ED8053] underline"
+                  >
+                    Remove
+                  </button>
+                )}
+              </div>
+            )}
+
+            <div className="mt-5 space-y-2 border-t border-[#1B3B2B]/10 pt-4 text-sm">
+              <div className="flex justify-between text-[#1B3B2B]/70">
+                <span>Subtotal</span>
+                <span>{formatMoney(baseAmount, currency)}</span>
+              </div>
+              {appliedOffer && (
+                <div className="flex justify-between font-medium text-[#668D2D]">
+                  <span>Discount ({appliedOffer.code})</span>
+                  <span>
+                    -{formatMoney(baseAmount - finalAmount, currency)}
+                  </span>
+                </div>
+              )}
+              <div className="flex justify-between pt-2 text-lg font-bold text-[#1B3B2B]">
+                <span>Total Payable</span>
+                <span>{formatMoney(finalAmount, currency)}</span>
               </div>
             </div>
           </div>
 
-          {/* 7 Basic Fasting Blood Tests Requirement Box */}
-          <div className="wellness-card border-[#668D2D]/30 bg-[#FAF8F5] p-5 space-y-3">
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#668D2D]">
-              <FlaskConical className="h-4 w-4" />
-              <span>Required Blood Tests (To Suggest Diet)</span>
-            </div>
-            <ul className="grid grid-cols-2 gap-1.5 text-[11px] font-medium text-[#1B3B2B]/85">
-              {BASIC_BLOOD_TESTS.map((t) => (
-                <li key={t}>{t}</li>
-              ))}
-            </ul>
-            <p className="text-[11px] leading-relaxed text-[#1B3B2B]/70">
-              Need to give blood in <strong>fasting, before 8 AM</strong>, without
-              drinking tea/coffee (you can drink water). If any tests were taken in the{' '}
-              <strong>last 3 months</strong>, the same can be produced. Additional health
-              screening tests may be suggested personally if needed.
-            </p>
-          </div>
+          {/* Payment Instructions */}
+          <div className="rounded-3xl border border-[#1B3B2B]/15 bg-[#1B3B2B] p-6 text-[#FAF8F5]">
+            <h2 className="text-base font-bold">
+              {isIndia
+                ? "India Payment Details (UPI / Bank)"
+                : "International Payment (PayPal / Wise)"}
+            </h2>
+            {isIndia ? (
+              <div className="mt-3 space-y-1.5 text-sm text-[#FAF8F5]/90">
+                <p>
+                  <span className="opacity-70">UPI ID:</span>{" "}
+                  <strong>{INDIA_PAYMENT_DETAILS.upiId}</strong>
+                </p>
+                <p>
+                  <span className="opacity-70">Account Name:</span>{" "}
+                  {INDIA_PAYMENT_DETAILS.accountName}
+                </p>
+                <p>
+                  <span className="opacity-70">Account No:</span>{" "}
+                  {INDIA_PAYMENT_DETAILS.accountNumber}
+                </p>
+                <p>
+                  <span className="opacity-70">IFSC:</span>{" "}
+                  {INDIA_PAYMENT_DETAILS.ifsc}
+                </p>
+                <p>
+                  <span className="opacity-70">Bank:</span>{" "}
+                  {INDIA_PAYMENT_DETAILS.bankName}
+                </p>
 
-          {/* Unique Coach / Client Referral ID Box */}
-          <div className="wellness-card p-5 space-y-3">
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#668D2D]">
-              <Tag className="h-3.5 w-3.5" />
-              <span>Referral ID (Coach or Client)</span>
-            </div>
-            <input
-              type="text"
-              value={referralCode}
-              onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
-              placeholder="Enter unique ID (e.g. KN-COACH-4821 or KN-CL-9034)"
-              className="w-full rounded-xl border border-[#1B3B2B]/15 bg-[#FAF8F5] px-3.5 py-2.5 text-sm font-semibold uppercase tracking-wide outline-none focus:border-[#ED8053]"
-            />
-            {referralCode.trim() && (
-              <p className="text-[11px] font-semibold text-[#668D2D]">
-                Attribution: {commissionPreview.label}
-              </p>
-            )}
-          </div>
-        </div>
-
-        {/* RIGHT COLUMN */}
-        <div className="lg:col-span-7">
-          <div className="wellness-card p-6 sm:p-8 space-y-6">
-            {currency === 'INR' ? (
-              <form onSubmit={handleUpiSubmit} className="space-y-6">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h1 className="font-editorial text-2xl font-bold text-[#1B3B2B]">
-                      Pay via Official UPI QR
-                    </h1>
-                    <p className="text-xs text-[#1B3B2B]/70">
-                      Instant payment via GPay, PhonePe, Paytm, or BHIM.
-                    </p>
-                  </div>
-                  <span className="rounded-full bg-[#668D2D]/10 px-3 py-1 text-xs font-semibold text-[#668D2D]">
-                    INR Direct UPI
-                  </span>
-                </div>
-
-                <div className="flex flex-col items-center gap-5 rounded-3xl border border-[#1B3B2B]/10 bg-[#FAF8F5] p-6 sm:flex-row">
-                  <div className="relative h-44 w-44 shrink-0 overflow-hidden rounded-2xl border border-[#1B3B2B]/10 bg-white p-2 shadow-sm">
-                    <Image
-                      src="/assets/payments/upi-qr.png"
-                      alt="Kavyasnutrition Official UPI QR Code"
-                      fill
-                      sizes="176px"
-                      className="object-contain p-1"
-                    />
-                  </div>
-
-                  <div className="flex-1 space-y-3 text-center sm:text-left">
-                    <div>
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-[#1B3B2B]/60">
-                        Official UPI ID
-                      </p>
-                      <p className="font-editorial text-xl font-bold text-[#1B3B2B]">
-                        {UPI_ID}
-                      </p>
-                    </div>
-
-                    <div className="flex flex-wrap justify-center gap-2.5 sm:justify-start">
-                      <button
-                        type="button"
-                        onClick={handleCopyUpi}
-                        className="inline-flex items-center gap-1.5 rounded-full bg-[#1B3B2B] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#ED8053]"
-                      >
-                        {copiedUpi ? (
-                          <Check className="h-3.5 w-3.5" />
-                        ) : (
-                          <Copy className="h-3.5 w-3.5" />
-                        )}
-                        <span>{copiedUpi ? 'Copied!' : `Copy UPI ID (${UPI_ID})`}</span>
-                      </button>
-
-                      <a
-                        href={upiDeepLink}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-[#668D2D] bg-white px-4 py-2 text-xs font-semibold text-[#668D2D] transition hover:bg-[#668D2D] hover:text-white"
-                      >
-                        <Smartphone className="h-3.5 w-3.5" />
-                        <span>Open UPI App</span>
-                      </a>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Client Details */}
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <input
-                    required
-                    type="text"
-                    value={clientName}
-                    onChange={(e) => setClientName(e.target.value)}
-                    placeholder="Full Name *"
-                    className="w-full rounded-xl border border-[#1B3B2B]/15 bg-[#FAF8F5] px-3.5 py-2.5 text-sm outline-none focus:border-[#ED8053]"
+                <div className="mt-4 overflow-hidden rounded-2xl bg-white p-2.5 text-center">
+                  <img
+                    src="/images/upi-qr.jpeg"
+                    alt="UPI QR Code - kavya.why@oksbi"
+                    className="mx-auto w-48 rounded-xl"
                   />
-                  <input
-                    required
-                    type="tel"
-                    value={clientPhone}
-                    onChange={(e) => setClientPhone(e.target.value)}
-                    placeholder="WhatsApp / Phone *"
-                    className="w-full rounded-xl border border-[#1B3B2B]/15 bg-[#FAF8F5] px-3.5 py-2.5 text-sm outline-none focus:border-[#ED8053]"
-                  />
-                  <input
-                    type="email"
-                    value={clientEmail}
-                    onChange={(e) => setClientEmail(e.target.value)}
-                    placeholder="Email Address (for login & reminders)"
-                    className="w-full rounded-xl border border-[#1B3B2B]/15 bg-[#FAF8F5] px-3.5 py-2.5 text-sm outline-none focus:border-[#ED8053] sm:col-span-2"
-                  />
+                  <p className="mt-1.5 text-[11px] font-semibold text-[#1B3B2B]">
+                    Scan to pay with any UPI app
+                  </p>
                 </div>
-
-                {/* Blood Report Upload */}
-                <label className="flex cursor-pointer items-center gap-3 rounded-2xl border-2 border-dashed border-[#1B3B2B]/20 bg-[#FAF8F5] p-3.5 transition hover:border-[#668D2D]">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-[#1B3B2B] shadow-sm">
-                    <FlaskConical className="h-5 w-5 text-[#668D2D]" />
-                  </div>
-                  <div className="flex-1">
-                    <p className="text-xs font-bold text-[#1B3B2B]">
-                      {bloodReportFiles.length > 0
-                        ? `${bloodReportFiles.length} Blood Report(s) Selected`
-                        : 'Upload Blood Test Reports (PDF / JPG)'}
-                    </p>
-                    <p className="text-[11px] text-[#1B3B2B]/60">
-                      Upload last 3 months reports if available.
-                    </p>
-                  </div>
-                  <input
-                    ref={reportInputRef}
-                    type="file"
-                    multiple
-                    accept=".pdf,image/*"
-                    onChange={handleReportsChange}
-                    className="hidden"
-                  />
-                </label>
-
-                {/* 12-Digit UTR & Screenshot */}
-                <div className="space-y-3">
-                  <div>
-                    <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-[#1B3B2B]/70">
-                      12-Digit UPI UTR / Reference Number *
-                    </label>
-                    <input
-                      required
-                      type="text"
-                      inputMode="numeric"
-                      maxLength={12}
-                      value={utrNumber}
-                      onChange={(e) => setUtrNumber(e.target.value.replace(/\D/g, ''))}
-                      placeholder="Enter 12-digit UTR number from your UPI app"
-                      className="w-full rounded-xl border border-[#1B3B2B]/15 bg-[#FAF8F5] px-3.5 py-2.5 text-sm font-semibold tracking-widest outline-none focus:border-[#ED8053]"
-                    />
-                  </div>
-
-                  <label className="flex cursor-pointer items-center gap-3 rounded-2xl border-2 border-dashed border-[#668D2D]/35 bg-[#FAF8F5] p-3.5 transition hover:border-[#ED8053]">
-                    {screenshotPreview ? (
-                      <img
-                        src={screenshotPreview}
-                        alt="UPI payment screenshot preview"
-                        className="h-12 w-12 rounded-xl object-cover border border-[#1B3B2B]/10"
-                      />
-                    ) : (
-                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white text-[#668D2D] shadow-sm">
-                        <Upload className="h-5 w-5" />
-                      </div>
-                    )}
-                    <div className="flex-1">
-                      <p className="text-xs font-bold text-[#1B3B2B]">
-                        {screenshotPreview
-                          ? 'Change Payment Screenshot'
-                          : 'Upload Payment Screenshot (Optional)'}
-                      </p>
-                      <p className="text-[11px] text-[#1B3B2B]/60">
-                        Speeds up verification in our Admin queue.
-                      </p>
-                    </div>
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept="image/*"
-                      onChange={handleScreenshotChange}
-                      className="hidden"
-                    />
-                  </label>
-                </div>
-
-                {errorMsg && (
-                  <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-700">
-                    <AlertCircle className="h-4 w-4 shrink-0" />
-                    <span>{errorMsg}</span>
-                  </div>
-                )}
-
-                {successInfo && (
-                  <div className="space-y-3 rounded-2xl border border-[#668D2D]/30 bg-[#668D2D]/10 p-4 text-xs text-[#1B3B2B]">
-                    <div className="flex items-start gap-2 font-semibold">
-                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#668D2D]" />
-                      <span>{successInfo.message}</span>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      <a
-                        href={successInfo.calendarUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-full bg-[#1B3B2B] px-4 py-2 text-[11px] font-semibold text-white"
-                      >
-                        <CalendarPlus className="h-3.5 w-3.5" />
-                        <span>Add to Google Calendar</span>
-                      </a>
-                      <a
-                        href={successInfo.whatsappUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-full bg-[#668D2D] px-4 py-2 text-[11px] font-semibold text-white"
-                      >
-                        <MessageCircle className="h-3.5 w-3.5" />
-                        <span>Send WhatsApp Alert to Coach</span>
-                      </a>
-                    </div>
-                  </div>
-                )}
-
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#ED8053] px-6 py-3.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#D96A3D] disabled:opacity-60"
-                >
-                  {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-                  <span>
-                    {submitting
-                      ? 'Submitting Payment…'
-                      : 'Submit Payment for Verification'}
-                  </span>
-                </button>
-              </form>
+              </div>
             ) : (
-              <form onSubmit={handleGlobalRequest} className="space-y-6">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h1 className="font-editorial text-2xl font-bold text-[#1B3B2B]">
-                      Global / NRI Payment Desk
-                    </h1>
-                    <p className="text-xs text-[#1B3B2B]/70">
-                      International Card &amp; Wise link settlement in {currency}.
-                    </p>
-                  </div>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#1B3B2B]/10 px-3 py-1 text-xs font-semibold text-[#1B3B2B]">
-                    <Globe className="h-3.5 w-3.5 text-[#668D2D]" />
-                    {currency}
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <input
-                    required
-                    type="text"
-                    value={clientName}
-                    onChange={(e) => setClientName(e.target.value)}
-                    placeholder="Full Name *"
-                    className="w-full rounded-xl border border-[#1B3B2B]/15 bg-[#FAF8F5] px-3.5 py-2.5 text-sm outline-none focus:border-[#ED8053]"
-                  />
-                  <input
-                    required
-                    type="tel"
-                    value={clientPhone}
-                    onChange={(e) => setClientPhone(e.target.value)}
-                    placeholder="WhatsApp with Country Code *"
-                    className="w-full rounded-xl border border-[#1B3B2B]/15 bg-[#FAF8F5] px-3.5 py-2.5 text-sm outline-none focus:border-[#ED8053]"
-                  />
-                  <input
-                    required
-                    type="email"
-                    value={clientEmail}
-                    onChange={(e) => setClientEmail(e.target.value)}
-                    placeholder="Email Address *"
-                    className="w-full rounded-xl border border-[#1B3B2B]/15 bg-[#FAF8F5] px-3.5 py-2.5 text-sm outline-none focus:border-[#ED8053] sm:col-span-2"
-                  />
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#668D2D] px-6 py-3.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#1B3B2B] disabled:opacity-60"
-                >
-                  <MessageCircle className="h-4 w-4" />
-                  <span>Request Global / Wise Link on WhatsApp</span>
-                </button>
-              </form>
+              <div className="mt-3 space-y-1.5 text-sm text-[#FAF8F5]/90">
+                <p>
+                  <span className="opacity-70">Wise:</span>{" "}
+                  <strong>{GLOBAL_PAYMENT_DETAILS.wise}</strong>
+                </p>
+                <p>
+                  <span className="opacity-70">PayPal:</span>{" "}
+                  <strong>{GLOBAL_PAYMENT_DETAILS.paypal}</strong>
+                </p>
+                <p className="pt-1 text-xs opacity-75">
+                  {GLOBAL_PAYMENT_DETAILS.note}
+                </p>
+              </div>
             )}
           </div>
         </div>
+
+        {/* Right: Proof Submission Form */}
+        <form
+          onSubmit={handleSubmit}
+          className="space-y-4 rounded-3xl border border-[#1B3B2B]/15 bg-white p-6 shadow-sm lg:col-span-7"
+        >
+          <h2 className="text-xl font-bold text-[#1B3B2B]">
+            Your Details &amp; Payment Proof
+          </h2>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="text-xs font-semibold text-[#1B3B2B]">
+                Full Name *
+              </label>
+              <input
+                required
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-[#1B3B2B]/20 bg-[#FAF8F5] px-3 py-2.5 text-sm"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-[#1B3B2B]">
+                Email Address *
+              </label>
+              <input
+                required
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-[#1B3B2B]/20 bg-[#FAF8F5] px-3 py-2.5 text-sm"
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="text-xs font-semibold text-[#1B3B2B]">
+                WhatsApp Number (with country code) *
+              </label>
+              <input
+                required
+                value={whatsapp}
+                onChange={(e) => setWhatsapp(e.target.value)}
+                placeholder="+91 98765 43210"
+                className="mt-1 w-full rounded-xl border border-[#1B3B2B]/20 bg-[#FAF8F5] px-3 py-2.5 text-sm"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-[#1B3B2B]">
+                Referral / Coach Code (optional)
+              </label>
+              <input
+                value={referralCode}
+                onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
+                placeholder="FRIEND / COACH"
+                className="mt-1 w-full rounded-xl border border-[#1B3B2B]/20 bg-[#FAF8F5] px-3 py-2.5 text-sm"
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="text-xs font-semibold text-[#1B3B2B]">
+                Payment Method *
+              </label>
+              <select
+                value={paymentMethod}
+                onChange={(e) => setPaymentMethod(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-[#1B3B2B]/20 bg-[#FAF8F5] px-3 py-2.5 text-sm"
+              >
+                {isIndia ? (
+                  <>
+                    <option value="upi">UPI (GPay / PhonePe / Paytm)</option>
+                    <option value="bank_transfer">IMPS / NEFT / Bank</option>
+                  </>
+                ) : (
+                  <>
+                    <option value="wise">Wise Transfer</option>
+                    <option value="paypal">PayPal</option>
+                    <option value="intl_bank">International Wire</option>
+                  </>
+                )}
+              </select>
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-[#1B3B2B]">
+                UTR / Transaction Reference *
+              </label>
+              <input
+                required
+                value={utrRef}
+                onChange={(e) => setUtrRef(e.target.value)}
+                placeholder="e.g. 4291XXXXXXXX"
+                className="mt-1 w-full rounded-xl border border-[#1B3B2B]/20 bg-[#FAF8F5] px-3 py-2.5 text-sm"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="text-xs font-semibold text-[#1B3B2B]">
+              Upload Payment Screenshot (recommended)
+            </label>
+            <input
+              type="file"
+              accept="image/*,application/pdf"
+              onChange={(e) => setProofFile(e.target.files?.[0] || null)}
+              className="mt-1 w-full rounded-xl border border-dashed border-[#1B3B2B]/30 bg-[#FAF8F5] px-3 py-3 text-xs text-[#1B3B2B]"
+            />
+          </div>
+
+          <label className="flex items-start gap-3 rounded-xl border border-[#ED8053]/30 bg-[#ED8053]/10 p-3.5 text-xs leading-relaxed text-[#1B3B2B]">
+            <input
+              type="checkbox"
+              checked={disclaimerAccepted}
+              onChange={(e) => setDisclaimerAccepted(e.target.checked)}
+              className="mt-0.5 h-4 w-4 accent-[#1B3B2B]"
+            />
+            <span>
+              <strong>Medical &amp; Supplements Disclaimer:</strong> I
+              understand that nutrition plans and optional supplement guidance
+              are for wellness and clinical support only, and do not replace
+              emergency medical care or prescribed medication from my physician.
+            </span>
+          </label>
+
+          {submitError && (
+            <p className="rounded-xl bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+              {submitError}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            disabled={submitting}
+            className="w-full rounded-xl bg-[#1B3B2B] px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-[#1B3B2B]/90 disabled:opacity-50"
+          >
+            {submitting
+              ? "Submitting Proof..."
+              : `Submit Payment Proof (${formatMoney(finalAmount, currency)})`}
+          </button>
+        </form>
       </div>
     </div>
   );
@@ -742,8 +675,8 @@ export default function CheckoutPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-[50vh] items-center justify-center text-sm text-[#1B3B2B]/60">
-          Loading checkout…
+        <div className="mx-auto max-w-3xl px-4 py-16 text-center text-[#1B3B2B]">
+          Loading checkout...
         </div>
       }
     >
