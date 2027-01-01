@@ -1,7 +1,7 @@
-
 'use client';
 
 import React, { useMemo, useState } from 'react';
+import CoachReviewRequests from '@/components/CoachReviewRequests';
 import {
   Leaf,
   Users,
@@ -341,8 +341,10 @@ export default function CoachPanelPage() {
           )}
         </div>
 
-        {/* Right: Quick Feedback + Live Coach Alerts */}
+        {/* Right: Review Call Requests + Quick Feedback + Live Coach Alerts */}
         <div className="lg:col-span-5 space-y-6">
+          <CoachReviewRequests />
+
           {/* Selected Client Coach Feedback Box */}
           {selectedClient && (
             <div className="wellness-card p-5 space-y-4">

@@ -1,5 +1,7 @@
 'use client';
 
+import ReviewCallButton from '@/components/ReviewCallButton';
+
 import React, { useEffect, useMemo, useState } from 'react';
 import { User, Users, FileText, ShieldCheck } from 'lucide-react';
 import {
@@ -249,6 +251,10 @@ export default function ProfilePage() {
           </button>
         </div>
       </div>
+                   
+      <div className="mt-4">
+  <ReviewCallButton />
+</div>
 
       <div className="grid gap-6 lg:grid-cols-[1.45fr_1fr]">
         <div>

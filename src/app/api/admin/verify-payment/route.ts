@@ -1,4 +1,3 @@
-
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 
@@ -98,6 +97,14 @@ export async function POST(req: Request) {
           },
           { onConflict: "order_id,commission_type" }
         );
+      }
+
+      // 4. Auto-onboard user as active client (enables Review Call button & Pro access)
+      if (order.user_id) {
+        await supabase
+          .from("profiles")
+          .update({ is_active_client: true })
+          .eq("id", order.user_id);
       }
     }
 
