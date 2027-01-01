@@ -6,6 +6,7 @@ import BottomNav from '@/components/layout/BottomNav';
 import GlobalFooter from '@/components/layout/GlobalFooter';
 import PwaRegister from '@/components/layout/PwaRegister';
 import { AuthProvider } from '@/context/AuthContext';
+import { AccessProvider } from '@/context/AccessContext';
 import { LanguageProvider } from '@/context/LanguageContext';
 
 const playfair = Playfair_Display({
@@ -59,13 +60,15 @@ export default function RootLayout({
     <html lang="en" className={`${playfair.variable} ${plusJakarta.variable}`}>
       <body className="bg-[#FAF8F5] text-[#1B3B2B] font-sans antialiased">
         <AuthProvider>
-          <LanguageProvider>
-            <TopHeader />
-            <main className="min-h-screen">{children}</main>
-            <GlobalFooter />
-            <BottomNav />
-            <PwaRegister />
-          </LanguageProvider>
+          <AccessProvider>
+            <LanguageProvider>
+              <TopHeader />
+              <main className="min-h-screen">{children}</main>
+              <GlobalFooter />
+              <BottomNav />
+              <PwaRegister />
+            </LanguageProvider>
+          </AccessProvider>
         </AuthProvider>
       </body>
     </html>

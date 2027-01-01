@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useMemo, useRef, useState } from 'react';
@@ -22,7 +23,7 @@ import {
   type RawFoodItem,
 } from '@/lib/clinicalEngine';
 import { createClient } from '@/lib/supabase/client';
-import SubscriptionGate from '@/components/auth/SubscriptionGate';
+import AccessGate from '@/components/auth/AccessGate';
 
 type MealSlot =
   | 'early_morning'
@@ -262,7 +263,7 @@ export default function TrackerPage() {
   const pct = (val: number, max: number) => Math.min(100, Math.round((val / Math.max(1, max)) * 100));
 
   return (
-    <SubscriptionGate featureName="Meal Plate & Macro Tracker">
+    <AccessGate require="signed_in" featureName="the Meal Plate Tracker">
       <div className="mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6 lg:px-8">
         {/* Header */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -666,6 +667,6 @@ export default function TrackerPage() {
           </section>
         )}
       </div>
-    </SubscriptionGate>
+    </AccessGate>
   );
 }
