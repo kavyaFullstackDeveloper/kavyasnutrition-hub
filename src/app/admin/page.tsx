@@ -16,6 +16,7 @@ import {
   ExternalLink,
   Ticket,
   Copy,
+  FilePlus2,
 } from 'lucide-react';
 import PendingUpiVerifications from '@/components/admin/PendingUpiVerifications';
 
@@ -127,7 +128,32 @@ export default function SuperAdminVaultPage() {
     const next: AdminUser[] = [
       ...admins,
       {
-        id: `adm-${Date.now()}`, name: newAdminName.trim(), email: newAdminEmail.trim().toLowerCase(), phone: newAdminPhone.trim(), role: 'Co-Admin', }, ]; persistAdmins(next); setNewAdminName(''); setNewAdminEmail(''); setNewAdminPhone(''); };  const handleRemoveCoAdmin = (id: string) => { const next = admins.filter((a) => a.id !== id); persistAdmins(next); };  const togglePartnerVerification = (id: string) => { setPartners((prev) => prev.map((p) => (p.id === id ? { ...p, isVerified: !p.isVerified } : p)) ); };  const generateVipPassCode = () => { const code = `KN-VIP-${Math.floor(1000 + Math.random() * 9000)}`;
+        id: `adm-${Date.now()}`,
+        name: newAdminName.trim(),
+        email: newAdminEmail.trim().toLowerCase(),
+        phone: newAdminPhone.trim(),
+        role: 'Co-Admin',
+      },
+    ];
+    persistAdmins(next);
+    setNewAdminName('');
+    setNewAdminEmail('');
+    setNewAdminPhone('');
+  };
+
+  const handleRemoveCoAdmin = (id: string) => {
+    const next = admins.filter((a) => a.id !== id);
+    persistAdmins(next);
+  };
+
+  const togglePartnerVerification = (id: string) => {
+    setPartners((prev) =>
+      prev.map((p) => (p.id === id ? { ...p, isVerified: !p.isVerified } : p))
+    );
+  };
+
+  const generateVipPassCode = () => {
+    const code = `KN-VIP-${Math.floor(1000 + Math.random() * 9000)}`;
     const next: VipPassCode[] = [
       { code, used: false, createdAt: new Date().toLocaleDateString('en-IN') },
       ...vipCodes,
@@ -174,7 +200,9 @@ export default function SuperAdminVaultPage() {
         `• Coach Commissions (15%): ₹${coachPayouts.toFixed(0)}\n` +
         `• Client Referral Rewards (5%): ₹${clientRewards.toFixed(0)}\n` +
         `• Pending UPI Verifications: ${pendingCount}\n` +
-        `• Active Unused VIP Codes: ${unusedVip}` );  window.open(`https://wa.me/919553591993?text=${msg}`, '_blank', 'noopener,noreferrer');
+        `• Active Unused VIP Codes: ${unusedVip}`
+    );
+    window.open(`https://wa.me/919553591993?text=${msg}`, '_blank', 'noopener,noreferrer');
   };
 
   const handleTestRazorpayOrder = async () => {
@@ -222,6 +250,13 @@ export default function SuperAdminVaultPage() {
         </div>
 
         <div className="flex flex-wrap gap-2.5">
+          <Link
+            href="/admin/content"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#ED8053] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#1B3B2B]"
+          >
+            <FilePlus2 className="h-3.5 w-3.5" />
+            <span>Manage Content (CMS)</span>
+          </Link>
           <button
             type="button"
             onClick={handleSendWhatsAppSummary}
@@ -306,8 +341,66 @@ export default function SuperAdminVaultPage() {
                 className="flex items-center justify-between rounded-xl border border-[#1B3B2B]/10 bg-[#FAF8F5] px-3.5 py-2.5"
               >
                 <div>
-                  <p className={`text-sm font-bold tracking-wide ${item.used ? 'line-through text-[#1B3B2B]/40' : 'text-[#1B3B2B]'}`}> {item.code} </p> <p className="text-[10px] text-[#1B3B2B]/55"> {item.used ? 'Used' : 'Unused · Ready'} · {item.createdAt} </p> </div> <div className="flex items-center gap-1"> {!item.used && ( <button type="button" onClick={() => copyVipCode(item.code)} className="rounded-lg p-1.5 text-[#1B3B2B]/60 hover:bg-white hover:text-[#668D2D]" title="Copy code" > {copiedCode === item.code ? ( <CheckCircle2 className="h-4 w-4 text-[#668D2D]" /> ) : ( <Copy className="h-4 w-4" /> )} </button> )} <button type="button" onClick={() => removeVipCode(item.code)} className="rounded-lg p-1.5 text-[#1B3B2B]/40 hover:bg-white hover:text-[#ED8053]" title="Delete code" > <Trash2 className="h-4 w-4" /> </button> </div> </div> ))} </div> )} </section>  {/* Main Grid: Super Admins + Partner Team Approvals */} <div className="grid grid-cols-1 gap-6 lg:grid-cols-12"> {/* Left: Manage Super Admins & Co-Admins (Email or Phone) */} <div className="wellness-card p-6 lg:col-span-6 space-y-5"> <h2 className="font-editorial text-xl font-bold text-[#1B3B2B]"> Super Admins &amp; Co-Admins </h2>  <div className="space-y-2.5"> {admins.map((admin) => ( <div key={admin.id} className="flex items-center justify-between rounded-2xl bg-[#FAF8F5] px-4 py-3 border border-[#1B3B2B]/10" > <div> <p className="text-sm font-bold text-[#1B3B2B]">{admin.name}</p> <p className="text-xs text-[#1B3B2B]/65"> {admin.email || '—'}
- {admin.phone ? `· ${admin.phone}` : ''}
+                  <p
+                    className={`text-sm font-bold tracking-wide ${
+                      item.used ? 'line-through text-[#1B3B2B]/40' : 'text-[#1B3B2B]'
+                    }`}
+                  >
+                    {item.code}
+                  </p>
+                  <p className="text-[10px] text-[#1B3B2B]/55">
+                    {item.used ? 'Used' : 'Unused · Ready'} · {item.createdAt}
+                  </p>
+                </div>
+                <div className="flex items-center gap-1">
+                  {!item.used && (
+                    <button
+                      type="button"
+                      onClick={() => copyVipCode(item.code)}
+                      className="rounded-lg p-1.5 text-[#1B3B2B]/60 hover:bg-white hover:text-[#668D2D]"
+                      title="Copy code"
+                    >
+                      {copiedCode === item.code ? (
+                        <CheckCircle2 className="h-4 w-4 text-[#668D2D]" />
+                      ) : (
+                        <Copy className="h-4 w-4" />
+                      )}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => removeVipCode(item.code)}
+                    className="rounded-lg p-1.5 text-[#1B3B2B]/40 hover:bg-white hover:text-[#ED8053]"
+                    title="Delete code"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Main Grid: Super Admins + Partner Team Approvals */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        {/* Left: Manage Super Admins & Co-Admins (Email or Phone) */}
+        <div className="wellness-card p-6 lg:col-span-6 space-y-5">
+          <h2 className="font-editorial text-xl font-bold text-[#1B3B2B]">
+            Super Admins &amp; Co-Admins
+          </h2>
+
+          <div className="space-y-2.5">
+            {admins.map((admin) => (
+              <div
+                key={admin.id}
+                className="flex items-center justify-between rounded-2xl bg-[#FAF8F5] px-4 py-3 border border-[#1B3B2B]/10"
+              >
+                <div>
+                  <p className="text-sm font-bold text-[#1B3B2B]">{admin.name}</p>
+                  <p className="text-xs text-[#1B3B2B]/65">
+                    {admin.email || '—'}
+                    {admin.phone ? ` · ${admin.phone}` : ''}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -428,7 +521,8 @@ export default function SuperAdminVaultPage() {
             API: /api/razorpay/create-order
           </span>
         </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div>
             <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-white/70">
               Package Name
