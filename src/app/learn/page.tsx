@@ -84,21 +84,21 @@ export default function LearnPage() {
             </p>
           </div>
         ) : (
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="columns-1 gap-6 space-y-6 sm:columns-2 lg:columns-3">
             {filtered.map((art) => (
               <article
                 key={art.id}
                 onClick={() => setSelected(art)}
-                className="group cursor-pointer overflow-hidden rounded-3xl border border-[#1B3B2B]/10 bg-white transition hover:border-[#1B3B2B]/30 hover:shadow-sm"
+                className="group mb-6 break-inside-avoid cursor-pointer overflow-hidden rounded-3xl border border-[#1B3B2B]/10 bg-white transition hover:border-[#1B3B2B]/30 hover:shadow-sm"
               >
                 {art.cover_image_url ? (
                   <img
                     src={art.cover_image_url}
                     alt={art.title}
-                    className="h-48 w-full object-cover"
+                    className="block h-auto w-full"
                   />
                 ) : (
-                  <div className="flex h-48 items-center justify-center bg-[#1B3B2B]/5 text-[#1B3B2B]/40">
+                  <div className="flex aspect-[4/5] items-center justify-center bg-[#1B3B2B]/5 text-[#1B3B2B]/40">
                     <BookOpen className="h-10 w-10" />
                   </div>
                 )}
@@ -148,7 +148,7 @@ export default function LearnPage() {
                 <img
                   src={selected.cover_image_url}
                   alt={selected.title}
-                  className="mb-5 h-56 w-full rounded-2xl object-cover"
+                  className="mx-auto mb-5 max-h-[75vh] w-auto max-w-full rounded-2xl object-contain"
                 />
               )}
 
